@@ -178,24 +178,29 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(InfuseStyle.cardRadius),
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                padding: EdgeInsets.symmetric(
+                  horizontal: PlatformDetector.isMobile(context) ? 0 : 8,
+                  vertical: PlatformDetector.isMobile(context) ? 4 : 8,
+                ),
                 child: Row(
                   crossAxisAlignment: .start,
                   children: [
                     SizedBox(
-                      width: PlatformDetector.isDesktopOS() ? 176 : 144,
-                      child: Stack(
-                        children: [
-                          Container(
-                            decoration: BoxDecoration(
-                              borderRadius: const BorderRadius.all(Radius.circular(10)),
-                              border: Border.all(color: InfuseStyle.rimBorder(context, alpha: 0.12), width: 0.75),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.all(Radius.circular(9.25)),
-                              child: AspectRatio(
-                                aspectRatio: 16 / 9,
-                                child: shouldBlur
+                      width: (PlatformDetector.isDesktopOS() && !PlatformDetector.isMobile(context)) ? 176 : 144,
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: const BorderRadius.all(Radius.circular(10)),
+                          border: Border.all(color: InfuseStyle.rimBorder(context, alpha: 0.12), width: 0.75),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: const BorderRadius.all(Radius.circular(10)),
+                          child: AspectRatio(
+                            aspectRatio: 16 / 9,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                shouldBlur
                                     ? ClipRect(
                                         child: ImageFiltered(
                                           imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
@@ -203,43 +208,36 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                                         ),
                                       )
                                     : _buildEpisodeThumbnail(episode),
-                              ),
-                            ),
-                          ),
-
-                          Positioned.fill(
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius: const BorderRadius.all(Radius.circular(10)),
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [Colors.transparent, Colors.black.withValues(alpha: 0.28)],
-                                ),
-                              ),
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.all(7),
+                                Container(
                                   decoration: BoxDecoration(
-                                    color: const Color(0x99111215),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.75),
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [Colors.transparent, Colors.black.withValues(alpha: 0.28)],
+                                    ),
                                   ),
-                                  child: const AppIcon(
-                                    Symbols.play_arrow_rounded,
-                                    fill: 1,
-                                    color: Colors.white,
-                                    size: 20,
+                                  child: Center(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(7),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0x99111215),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.75),
+                                      ),
+                                      child: const AppIcon(
+                                        Symbols.play_arrow_rounded,
+                                        fill: 1,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                WatchedIndicator(item: episode, size: WatchedIndicatorSize.compact),
+                              ],
                             ),
                           ),
-
-                          Positioned.fill(
-                            child: WatchedIndicator(item: episode, size: WatchedIndicatorSize.compact),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
 

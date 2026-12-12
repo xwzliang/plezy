@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:material_symbols_icons/symbols.dart';
 
 import '../media/media_item.dart';
 import '../media/media_item_types.dart';
 import '../media/media_kind.dart';
 import '../services/settings_service.dart';
 import '../theme/infuse_style.dart';
-import 'app_icon.dart';
 import 'media_progress_bar.dart';
 import 'unwatched_count_badge.dart';
 
@@ -18,6 +16,7 @@ enum WatchedIndicatorSize {
     checkInset: 4,
     checkPadding: 4,
     checkIconSize: 16,
+    triangleSize: 24,
     badgeSize: 24,
     badgeFontSize: 12,
     barRadius: 8,
@@ -27,16 +26,18 @@ enum WatchedIndicatorSize {
     checkInset: 3,
     checkPadding: 2,
     checkIconSize: 12,
+    triangleSize: 20,
     badgeSize: 20,
     badgeFontSize: 10,
     barRadius: 6,
-    barMinHeight: 3,
+    barMinHeight: 3.5,
   );
 
   const WatchedIndicatorSize({
     required this.checkInset,
     required this.checkPadding,
     required this.checkIconSize,
+    required this.triangleSize,
     required this.badgeSize,
     required this.badgeFontSize,
     required this.barRadius,
@@ -46,18 +47,63 @@ enum WatchedIndicatorSize {
   final double checkInset;
   final double checkPadding;
   final double checkIconSize;
+  final double triangleSize;
   final double badgeSize;
   final double badgeFontSize;
   final double barRadius;
   final double barMinHeight;
 }
 
-/// Watched/progress overlay for media artwork: watched checkmark,
-/// unwatched-count pill (shows/seasons), active-progress bar, and season
-/// completion bar. The single implementation behind every surface that
-/// stamps watch state onto a poster/thumbnail. Callers that must react to
-/// [SettingsService.showWatchedIndicators] or [SettingsService.showUnwatchedCount]
-/// flipping wrap themselves in a [SettingsBuilder] on those prefs.
+/// Infuse-style top-right folded corner triangle marking an unwatched movie or
+/// episode. Watched items render nothing so unwatched media stands out at a
+/// glance.
+class UnwatchedCornerTriangle extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const UnwatchedCornerTriangle({super.key, required this.size, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _UnwatchedCornerTrianglePainter(color)),
+    );
+  }
+}
+
+class _UnwatchedCornerTrianglePainter extends CustomPainter {
+  final Color color;
+
+  const _UnwatchedCornerTrianglePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width, size.height)
+      ..close();
+
+    // Subtle shadow along the diagonal so the corner reads cleanly over bright stills.
+    canvas.drawShadow(path, Colors.black.withValues(alpha: 0.55), 3, false);
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_UnwatchedCornerTrianglePainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// Watched/progress overlay for media artwork styled after Infuse 8:
+/// - Unwatched movies/episodes: crisp orange triangle in the top-right corner.
+/// - Watched movies/episodes: nothing (clean artwork).
+/// - In-progress movies/episodes: inset pill progress bar at the bottom.
+/// - Shows/seasons with unwatched episodes: orange unwatched-count pill.
+///
+/// Callers that must react to [SettingsService.showWatchedIndicators] or
+/// [SettingsService.showUnwatchedCount] flipping wrap themselves in a
+/// [SettingsBuilder] on those prefs.
 class WatchedIndicator extends StatelessWidget {
   final MediaItem item;
   final WatchedIndicatorSize size;
@@ -82,24 +128,17 @@ class WatchedIndicator extends StatelessWidget {
     final unwatched = item.unwatchedCount;
     final accent = InfuseStyle.accentOf(context);
     final barInset = size == WatchedIndicatorSize.standard ? 8.0 : 6.0;
+    final showUnwatchedTriangle =
+        showWatched && !item.isWatched && !hasActiveProgress && (item.isEpisode || item.isMovie);
 
     return Stack(
       children: [
-        // Watched checkmark (Infuse-style translucent dark circle with orange check)
-        if (showWatched && item.isWatched && !hasActiveProgress)
+        // Infuse 8 unwatched corner triangle (top-right); watched items show nothing.
+        if (showUnwatchedTriangle)
           Positioned(
-            top: size.checkInset + 2,
-            right: size.checkInset + 2,
-            child: Container(
-              padding: EdgeInsets.all(size.checkPadding),
-              decoration: BoxDecoration(
-                color: const Color(0xCC111215),
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 0.75),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 6)],
-              ),
-              child: AppIcon(Symbols.check_rounded, fill: 1, color: accent, size: size.checkIconSize),
-            ),
+            top: 0,
+            right: 0,
+            child: UnwatchedCornerTriangle(size: size.triangleSize, color: accent),
           ),
         // Unwatched count for shows/seasons
         if (showCount &&

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../focus/focusable_chip_mixin.dart';
 import '../focus/input_mode_tracker.dart';
+import '../theme/infuse_style.dart';
 import '../utils/platform_detector.dart';
 import 'focus_builders.dart';
 
@@ -121,14 +122,17 @@ class _FocusableTabChipState extends State<FocusableTabChip> with FocusableChipS
     Color backgroundColor;
     Color foregroundColor;
 
+    final accent = InfuseStyle.accentOf(context);
+    final onAccent = InfuseStyle.onAccentOf(context);
+
     if (widget.isSelected && showFocus) {
-      // Selected + focused: dim the primary color slightly
-      backgroundColor = Color.lerp(colorScheme.primary, colorScheme.surface, 0.25)!;
-      foregroundColor = colorScheme.onPrimary;
+      // Selected + focused: dim the accent color slightly
+      backgroundColor = Color.lerp(accent, colorScheme.surface, 0.25)!;
+      foregroundColor = onAccent;
     } else if (widget.isSelected || showFocus) {
-      // Selected or focused (but not both): full primary
-      backgroundColor = colorScheme.primary;
-      foregroundColor = colorScheme.onPrimary;
+      // Selected or focused (but not both): full Infuse accent
+      backgroundColor = accent;
+      foregroundColor = onAccent;
     } else {
       // Neither selected nor focused
       if (PlatformDetector.isTV()) {

@@ -95,6 +95,7 @@ import '../utils/deletion_notifier.dart';
 import '../utils/library_content_notifier.dart';
 import '../utils/tone_mapped_logo_image.dart';
 import '../widgets/episode_card.dart';
+import '../widgets/infuse_episode_shelf.dart';
 import '../widgets/fitting_title_text.dart';
 import '../utils/media_navigation_helper.dart';
 import '../widgets/focusable_tab_chip.dart';
@@ -2923,56 +2924,80 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
   }
 
-  /// Build episode list directly when the library hides seasons for single-season shows
+  /// Build episode list: on desktop uses Infuse 8's horizontal episode shelf
+  /// centered on the first unwatched (or in-progress / on-deck) episode; on
+  /// mobile/TV keeps the vertical list layout.
   Widget _buildEpisodesList() {
     final client = _getMediaClientForMetadata(context);
     final hasPinnedLastEpisode = _hasPinnedLastEpisodeInList;
+    final hasTail = _episodeListHasMore || _episodeListLoadingMore || _episodeListPageError;
+
+    String? localPosterPathFor(MediaItem episode) {
+      if (!widget.isOffline || episode.serverId == null) return null;
+      final artworkRef = context.read<DownloadProvider>().getArtworkPaths(episode.globalKey);
+      return artworkRef?.getLocalPath(DownloadStorageService.instance, ServerId(episode.serverId!));
+    }
+
+    VoidCallback navigateUpFromFirst() => () {
+      if (!_showEpisodesDirectly) {
+        _focusSelectedSeasonTab();
+      } else if (!PlatformDetector.isTV() && _metadata.summary?.isNotEmpty == true) {
+        _overviewFocusNode.requestFocus();
+        _scrollSectionIntoView(_overviewSectionKey);
+      } else {
+        _scrollController.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+        _playButtonFocusNode.requestFocus();
+      }
+    };
+
+    Future<void> onEpisodeTap(MediaItem episode) async {
+      await navigateToVideoPlayerWithRefresh(
+        context,
+        metadata: episode,
+        isOffline: widget.isOffline,
+        onRefresh: () => unawaited(_refreshItemInPlace(episode)),
+        isLaunchCurrent: () => _canUseDetail,
+      );
+    }
+
+    if (PlatformDetector.isDesktopOS() && !PlatformDetector.isTV() && !PlatformDetector.isMobile(context)) {
+      return InfuseEpisodeShelf(
+        episodes: _episodes,
+        client: client,
+        isOffline: widget.isOffline,
+        onDeckItemId: _onDeckEpisode?.id,
+        localPosterPathFor: localPosterPathFor,
+        focusNodeFor: (episode, index) =>
+            _episodeListFocusNode(episode: episode, index: index, hasPinnedLastEpisode: hasPinnedLastEpisode),
+        onNavigateUpFromFirst: navigateUpFromFirst(),
+        onEpisodeTap: (episode) => unawaited(onEpisodeTap(episode)),
+        onRefresh: widget.isOffline ? null : _refreshItemInPlace,
+        onListRefresh: widget.isOffline ? null : _refreshCurrentEpisodes,
+        tail: hasTail ? _buildEpisodeListTail() : null,
+      );
+    }
+
     return ListView.builder(
       addAutomaticKeepAlives: false,
       addSemanticIndexes: false,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: .zero,
-      itemCount: _episodes.length + (_episodeListHasMore || _episodeListLoadingMore || _episodeListPageError ? 1 : 0),
+      itemCount: _episodes.length + (hasTail ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == _episodes.length) {
           return _buildEpisodeListTail();
         }
         final episode = _episodes[index];
-        String? localPosterPath;
-        if (widget.isOffline && episode.serverId != null) {
-          final artworkRef = context.read<DownloadProvider>().getArtworkPaths(episode.globalKey);
-          localPosterPath = artworkRef?.getLocalPath(DownloadStorageService.instance, ServerId(episode.serverId!));
-        }
         return EpisodeCard(
           episode: episode,
           client: client,
           isOffline: widget.isOffline,
           autofocus: false,
           focusNode: _episodeListFocusNode(episode: episode, index: index, hasPinnedLastEpisode: hasPinnedLastEpisode),
-          onNavigateUp: index == 0
-              ? () {
-                  if (!_showEpisodesDirectly) {
-                    _focusSelectedSeasonTab();
-                  } else if (!PlatformDetector.isTV() && _metadata.summary?.isNotEmpty == true) {
-                    _overviewFocusNode.requestFocus();
-                    _scrollSectionIntoView(_overviewSectionKey);
-                  } else {
-                    _scrollController.animateTo(0, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
-                    _playButtonFocusNode.requestFocus();
-                  }
-                }
-              : null,
-          localPosterPath: localPosterPath,
-          onTap: () async {
-            await navigateToVideoPlayerWithRefresh(
-              context,
-              metadata: episode,
-              isOffline: widget.isOffline,
-              onRefresh: () => unawaited(_refreshItemInPlace(episode)),
-              isLaunchCurrent: () => _canUseDetail,
-            );
-          },
+          onNavigateUp: index == 0 ? navigateUpFromFirst() : null,
+          localPosterPath: localPosterPathFor(episode),
+          onTap: () => onEpisodeTap(episode),
           onRefresh: widget.isOffline ? null : _refreshItemInPlace,
           onListRefresh: widget.isOffline ? null : _refreshCurrentEpisodes,
         );

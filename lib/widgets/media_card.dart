@@ -654,9 +654,11 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       child: _CatalogFocusBorder(
         accentColor: _catalogAccent,
         borderRadius: _posterFocusRadius(context, item),
-        child: fullBleed
-            ? _clipPosterImage(context, item, Stack(fit: StackFit.expand, children: [image, ...overlays]))
-            : Stack(children: [_clipPosterImage(context, item, image), ...overlays]),
+        child: _clipPosterImage(
+          context,
+          item,
+          Stack(fit: fullBleed ? StackFit.expand : StackFit.passthrough, children: [image, ...overlays]),
+        ),
       ),
     );
   }
@@ -903,11 +905,12 @@ class _MediaCardList extends StatelessWidget {
                 child: SizedBox(
                   width: _posterWidth(),
                   height: _posterHeight(),
-                  child: Stack(
-                    children: [
-                      _clipPosterImage(
-                        context,
-                        item,
+                  child: _clipPosterImage(
+                    context,
+                    item,
+                    Stack(
+                      fit: StackFit.expand,
+                      children: [
                         _buildPosterImage(
                           context,
                           item,
@@ -919,10 +922,10 @@ class _MediaCardList extends StatelessWidget {
                           knownWidth: catalogItem == null ? null : _posterWidth(),
                           knownHeight: catalogItem == null ? null : _posterHeight(),
                         ),
-                      ),
-                      if (item is MediaItem && _showsWatchedIndicator(item as MediaItem))
-                        WatchedIndicator(item: item as MediaItem),
-                    ],
+                        if (item is MediaItem && _showsWatchedIndicator(item as MediaItem))
+                          WatchedIndicator(item: item as MediaItem),
+                      ],
+                    ),
                   ),
                 ),
               ),

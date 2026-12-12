@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/media/media_kind.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
@@ -28,14 +27,17 @@ void main() {
   );
 
   final watchedMovie = testMediaItem(id: 'movie', kind: MediaKind.movie, viewCount: 1);
+  final unwatchedEpisode = testMediaItem(id: 'ep-8', kind: MediaKind.episode, viewCount: 0);
 
-  testWidgets('shows the watched checkmark by default', (tester) async {
+  testWidgets('shows orange corner triangle for unwatched items and nothing for watched items', (tester) async {
+    await pump(tester, WatchedIndicator(item: unwatchedEpisode));
+    expect(find.byType(UnwatchedCornerTriangle), findsOneWidget);
+
     await pump(tester, WatchedIndicator(item: watchedMovie));
-
-    expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
+    expect(find.byType(UnwatchedCornerTriangle), findsNothing);
   });
 
-  testWidgets('hides only the checkmark when watched indicators are off (#1998)', (tester) async {
+  testWidgets('hides only the unwatched triangle when watched indicators are off (#1998)', (tester) async {
     await SettingsService.instance.write(SettingsService.showWatchedIndicators, false);
     final partiallyWatchedShow = testMediaItem(id: 'show', kind: MediaKind.show, leafCount: 10, viewedLeafCount: 4);
     final inProgressMovie = testMediaItem(
@@ -45,8 +47,8 @@ void main() {
       viewOffsetMs: 50000,
     );
 
-    await pump(tester, WatchedIndicator(item: watchedMovie));
-    expect(find.byIcon(Symbols.check_rounded), findsNothing);
+    await pump(tester, WatchedIndicator(item: unwatchedEpisode));
+    expect(find.byType(UnwatchedCornerTriangle), findsNothing);
 
     await pump(tester, WatchedIndicator(item: partiallyWatchedShow));
     expect(find.byType(UnwatchedCountBadge), findsOneWidget, reason: 'unwatched counts are a separate pref');

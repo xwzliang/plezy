@@ -60,6 +60,7 @@ import '../utils/video_player_navigation.dart';
 import '../utils/layout_constants.dart';
 import '../utils/platform_detector.dart';
 import '../utils/tone_mapped_logo_image.dart';
+import '../theme/infuse_style.dart';
 import '../theme/mono_tokens.dart';
 import 'libraries/content_state_builder.dart';
 import 'libraries/state_messages.dart';
@@ -1674,9 +1675,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           listenable: _heroFocusNode,
           builder: (context, _) {
             final showFocus = isTv && _heroFocusNode.hasFocus && InputModeTracker.isKeyboardMode(context);
-            final colorScheme = Theme.of(context).colorScheme;
-            final backgroundColor = showFocus ? colorScheme.primary : Colors.white;
-            final foregroundColor = showFocus ? colorScheme.onPrimary : Colors.black;
+            final accent = InfuseStyle.accentOf(context);
+            final onAccent = InfuseStyle.onAccentOf(context);
+            final backgroundColor = accent;
+            final foregroundColor = onAccent;
             return InkWell(
               onTap: () {
                 appLogger.d('Playing: ${heroItem.title}');
@@ -1686,13 +1688,18 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 150),
                 curve: Curves.easeOutCubic,
-                padding: .symmetric(horizontal: isTv ? 34 : 24, vertical: isTv ? 16 : 12),
+                padding: .symmetric(horizontal: isTv ? 34 : 26, vertical: isTv ? 16 : 12),
                 decoration: BoxDecoration(
                   color: backgroundColor,
                   borderRadius: BorderRadius.all(Radius.circular(isTv ? 32 : 24)),
-                  boxShadow: showFocus
-                      ? [BoxShadow(color: colorScheme.primary.withValues(alpha: 0.35), blurRadius: 28, spreadRadius: 4)]
-                      : null,
+                  boxShadow: [
+                    BoxShadow(
+                      color: accent.withValues(alpha: showFocus ? 0.45 : 0.28),
+                      blurRadius: showFocus ? 28 : 18,
+                      spreadRadius: showFocus ? 4 : 0,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Row(
                   mainAxisSize: .min,

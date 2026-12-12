@@ -41,6 +41,8 @@ import 'package:plezy/services/offline_watch_sync_service.dart';
 import 'package:plezy/services/plex_api_cache.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/theme/mono_theme.dart';
+import 'package:plezy/widgets/media_progress_bar.dart';
+import 'package:plezy/widgets/watched_indicator.dart';
 import 'package:plezy/utils/layout_constants.dart';
 import 'package:plezy/utils/media_server_http_client.dart';
 import 'package:plezy/utils/platform_detector.dart';
@@ -1869,7 +1871,11 @@ void main() {
     bool episodeRowWatched(WidgetTester tester, String title) {
       final card = episodeCardFor(title);
       expect(card, findsOneWidget, reason: 'episode row "$title" should be visible');
-      return tester.any(find.descendant(of: card, matching: find.byIcon(Symbols.check_rounded)));
+      final hasUnwatchedTriangle = tester.any(
+        find.descendant(of: card, matching: find.byType(UnwatchedCornerTriangle)),
+      );
+      final hasProgress = tester.any(find.descendant(of: card, matching: find.byType(MediaProgressBar)));
+      return !hasUnwatchedTriangle && !hasProgress;
     }
 
     bool episodeRowHasProgress(WidgetTester tester, String title) {
