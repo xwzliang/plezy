@@ -100,7 +100,7 @@ class VideoControlsHeader extends StatelessWidget {
 
     return Text(
       toBulletedString(parts),
-      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: .w500),
+      style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: .w600, letterSpacing: -0.2),
       maxLines: 1,
       overflow: .ellipsis,
     );

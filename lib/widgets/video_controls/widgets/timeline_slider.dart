@@ -6,6 +6,7 @@ import '../../../i18n/strings.g.dart';
 import '../../../focus/focusable_wrapper.dart';
 import '../../../focus/input_mode_tracker.dart';
 import '../../../services/scrub_preview_source.dart';
+import '../../../theme/infuse_style.dart';
 import '../../../utils/formatters.dart';
 import '../helpers/eager_horizontal_drag_recognizer.dart';
 import '../helpers/render_geometry.dart';
@@ -367,17 +368,18 @@ class _TimelineSliderState extends State<TimelineSlider> {
                 child: IgnorePointer(
                   child: SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      trackHeight: 8,
+                      trackHeight: 6,
                       trackGap: 0,
                       padding: .zero,
                       overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
                       tickMarkShape: SliderTickMarkShape.noTickMark,
+                      thumbColor: Colors.white,
                       // D-pad focus swaps the 4x20 handle for a shadowed knob
                       // (#2383); in pointer mode the handle always shows, and
                       // an unfocused timeline in D-pad mode shows none.
                       thumbShape: showFocus ? const _FocusKnobThumbShape() : null,
                       thumbSize: WidgetStatePropertyAll(
-                        (!isKeyboardMode || _isFocused) ? const Size(4, 20) : Size.zero,
+                        (!isKeyboardMode || _isFocused) ? const Size(4, 18) : Size.zero,
                       ),
                     ),
                     child: Slider(
@@ -385,7 +387,7 @@ class _TimelineSliderState extends State<TimelineSlider> {
                       min: 0.0,
                       max: max,
                       onChanged: _noopSliderChanged,
-                      activeColor: Colors.white,
+                      activeColor: InfuseStyle.accentOf(context),
                       inactiveColor: Colors.transparent,
                     ),
                   ),

@@ -14,6 +14,7 @@ import '../services/settings_service.dart';
 import 'settings_builder.dart';
 import '../utils/layout_constants.dart';
 import '../utils/platform_detector.dart';
+import '../theme/infuse_style.dart';
 import '../theme/mono_tokens.dart';
 import '../focus/locked_hub_controller.dart';
 import '../media/media_hub.dart';
@@ -497,13 +498,13 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     final leadingPadding = _leadingPaddingFor(isTv);
     final titleStyle = Theme.of(
       context,
-    ).textTheme.titleLarge?.copyWith(fontSize: isTv ? 26 : null, fontWeight: isTv ? FontWeight.w700 : null);
+    ).textTheme.titleLarge?.copyWith(fontSize: isTv ? 26 : 20, fontWeight: FontWeight.w700, letterSpacing: -0.35);
 
     return Padding(
       padding: .only(
-        bottom: isTv && !widget.inset && widget.cardSizing == HubCardSizing.shelf
-            ? TvLayoutConstants.shelfVerticalGap
-            : 0,
+        bottom: isTv
+            ? (!widget.inset && widget.cardSizing == HubCardSizing.shelf ? TvLayoutConstants.shelfVerticalGap : 0)
+            : 6,
       ),
       child: Column(
         crossAxisAlignment: .start,
@@ -512,8 +513,8 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
           // Hub header (NOT focusable - titles should not be focusable)
           Padding(
             padding: widget.inset
-                ? EdgeInsets.symmetric(vertical: isTv ? 6 : 2)
-                : EdgeInsets.fromLTRB(leadingPadding - 4, isTv ? 6 : 2, 8, isTv ? 8 : 2),
+                ? EdgeInsets.symmetric(vertical: isTv ? 6 : 4)
+                : EdgeInsets.fromLTRB(leadingPadding - 4, isTv ? 8 : 6, 8, isTv ? 8 : 6),
             child: ExcludeFocus(
               child: InkWell(
                 mouseCursor: widget.hub.more ? SystemMouseCursors.click : MouseCursor.defer,
@@ -526,7 +527,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                   child: Row(
                     mainAxisSize: .min,
                     children: [
-                      AppIcon(widget.icon, fill: 1, size: isTv ? 28 : null),
+                      AppIcon(widget.icon, fill: 1, size: isTv ? 28 : 20, color: InfuseStyle.accentOf(context)),
                       SizedBox(width: isTv ? 12 : 8),
                       Flexible(
                         child: Text(widget.hub.title, style: titleStyle, overflow: .ellipsis, maxLines: 1),

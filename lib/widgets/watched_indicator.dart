@@ -5,7 +5,7 @@ import '../media/media_item.dart';
 import '../media/media_item_types.dart';
 import '../media/media_kind.dart';
 import '../services/settings_service.dart';
-import '../theme/mono_tokens.dart';
+import '../theme/infuse_style.dart';
 import 'app_icon.dart';
 import 'media_progress_bar.dart';
 import 'unwatched_count_badge.dart';
@@ -80,26 +80,25 @@ class WatchedIndicator extends StatelessWidget {
     final bool showWatched = SettingsService.instance.read(SettingsService.showWatchedIndicators);
     final hasActiveProgress = item.hasActiveProgress;
     final unwatched = item.unwatchedCount;
-    final barRadius = BorderRadius.only(
-      bottomLeft: Radius.circular(size.barRadius),
-      bottomRight: Radius.circular(size.barRadius),
-    );
+    final accent = InfuseStyle.accentOf(context);
+    final barInset = size == WatchedIndicatorSize.standard ? 8.0 : 6.0;
 
     return Stack(
       children: [
-        // Watched checkmark
+        // Watched checkmark (Infuse-style translucent dark circle with orange check)
         if (showWatched && item.isWatched && !hasActiveProgress)
           Positioned(
-            top: size.checkInset,
-            right: size.checkInset,
+            top: size.checkInset + 2,
+            right: size.checkInset + 2,
             child: Container(
               padding: EdgeInsets.all(size.checkPadding),
               decoration: BoxDecoration(
-                color: tokens(context).text,
+                color: const Color(0xCC111215),
                 shape: BoxShape.circle,
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 4)],
+                border: Border.all(color: Colors.white.withValues(alpha: 0.16), width: 0.75),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 6)],
               ),
-              child: AppIcon(Symbols.check_rounded, fill: 1, color: tokens(context).bg, size: size.checkIconSize),
+              child: AppIcon(Symbols.check_rounded, fill: 1, color: accent, size: size.checkIconSize),
             ),
           ),
         // Unwatched count for shows/seasons
@@ -109,18 +108,18 @@ class WatchedIndicator extends StatelessWidget {
             unwatched != null &&
             unwatched > 0)
           Positioned(
-            top: size.checkInset,
-            right: size.checkInset,
+            top: size.checkInset + 2,
+            right: size.checkInset + 2,
             child: UnwatchedCountBadge(count: unwatched, size: size.badgeSize, fontSize: size.badgeFontSize),
           ),
         // Progress bar for partially watched content (episodes/movies)
         if (hasActiveProgress)
           Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
+            bottom: barInset,
+            left: barInset,
+            right: barInset,
             child: ClipRRect(
-              borderRadius: barRadius,
+              borderRadius: BorderRadius.circular(size.barMinHeight),
               child: MediaProgressBar(
                 viewOffset: item.viewOffsetMs!,
                 duration: item.durationMs!,
@@ -131,16 +130,17 @@ class WatchedIndicator extends StatelessWidget {
         // Progress bar for seasons (viewed leaves / total leaves).
         if (item.isSeason && item.isPartiallyWatched)
           Positioned(
-            bottom: 0,
-            left: 0,
-            right: 0,
+            bottom: barInset,
+            left: barInset,
+            right: barInset,
             child: ClipRRect(
-              borderRadius: barRadius,
+              borderRadius: BorderRadius.circular(size.barMinHeight),
               child: LinearProgressIndicator(
                 value: item.leafWatchFraction,
-                backgroundColor: tokens(context).outline,
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).colorScheme.primary),
+                backgroundColor: Colors.white.withValues(alpha: 0.24),
+                valueColor: AlwaysStoppedAnimation<Color>(accent),
                 minHeight: size.barMinHeight,
+                borderRadius: BorderRadius.circular(size.barMinHeight),
               ),
             ),
           ),

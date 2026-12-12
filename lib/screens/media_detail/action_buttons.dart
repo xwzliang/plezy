@@ -130,6 +130,9 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       return null; // default for other states
     });
 
+    final infuseAccent = InfuseStyle.accentOf(context);
+    final infuseOnAccent = InfuseStyle.onAccentOf(context);
+
     ButtonStyle actionButtonStyle({
       Color? foregroundColor,
       EdgeInsetsGeometry? padding,
@@ -138,12 +141,19 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     }) {
       if (!isKeyboardMode && !isTv) {
         if (padding != null) {
-          return FilledButton.styleFrom(padding: padding, shape: shape);
+          return FilledButton.styleFrom(
+            padding: padding,
+            shape: shape,
+            backgroundColor: infuseAccent,
+            foregroundColor: infuseOnAccent,
+          );
         }
         return IconButton.styleFrom(
           minimumSize: const Size(48, 48),
           maximumSize: const Size(48, 48),
-          foregroundColor: foregroundColor,
+          backgroundColor: tokens(context).text.withValues(alpha: 0.11),
+          foregroundColor: foregroundColor ?? tokens(context).text,
+          side: BorderSide(color: InfuseStyle.rimBorder(context, alpha: 0.14), width: 0.75),
         );
       }
 

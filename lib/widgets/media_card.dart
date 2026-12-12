@@ -34,6 +34,7 @@ import '../utils/provider_extensions.dart';
 import '../utils/formatters.dart';
 import '../utils/media_navigation_helper.dart';
 import '../utils/snackbar_helper.dart';
+import '../theme/infuse_style.dart';
 import '../theme/mono_tokens.dart';
 import '../i18n/strings.g.dart';
 import 'media_context_menu.dart';
@@ -1072,16 +1073,23 @@ const double _circularFocusRadius = 9999;
 
 bool _isArtist(Object item) => item is MediaItem && item.kind == MediaKind.artist;
 
-/// Artist artwork clips to a circle; everything else keeps the standard
-/// rounded rect.
+/// Artist artwork clips to a circle; everything else uses Infuse 8's 12px
+/// rounded corners with a subtle specular rim border.
 Widget _clipPosterImage(BuildContext context, Object item, Widget image) {
   if (_isArtist(item)) return ClipOval(child: image);
-  return ClipRRect(borderRadius: BorderRadius.circular(tokens(context).radiusSm), child: image);
+  return DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(InfuseStyle.cardRadius),
+      border: Border.all(color: InfuseStyle.rimBorder(context, alpha: 0.11), width: InfuseStyle.rimWidth),
+    ),
+    child: ClipRRect(borderRadius: BorderRadius.circular(InfuseStyle.cardRadius), child: image),
+  );
 }
 
 /// Focus border radius matching [_clipPosterImage]'s clip shape.
 double _posterFocusRadius(BuildContext context, Object item) =>
-    _isArtist(item) ? _circularFocusRadius : tokens(context).radiusSm;
+    _isArtist(item) ? _circularFocusRadius : InfuseStyle.cardRadius;
 
 /// Watched/progress overlays are suppressed for artists: a corner checkmark
 /// sits outside the circular artwork and play-state on an artist is noise.
@@ -1634,7 +1642,7 @@ class SkeletonLoader extends StatelessWidget {
 /// that adds up while scrolling card grids.
 /// Keyboard focus is handled by the focus wrappers either way
 /// (canRequestFocus stays false on the InkWell).
-class _CardTapRegion extends StatelessWidget {
+class _CardTapRegion extends StatefulWidget {
   const _CardTapRegion({
     required this.onTap,
     this.onTapDown,
@@ -1654,30 +1662,47 @@ class _CardTapRegion extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_CardTapRegion> createState() => _CardTapRegionState();
+}
+
+class _CardTapRegionState extends State<_CardTapRegion> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
     if (!PlatformDetector.isDesktopOS()) {
       return GestureDetector(
         excludeFromSemantics: true,
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        onTapDown: onTapDown,
-        onLongPress: onLongPress,
-        onSecondaryTap: onSecondaryTap,
-        onSecondaryTapDown: onSecondaryTapDown,
-        child: child,
+        onTap: widget.onTap,
+        onTapDown: widget.onTapDown,
+        onLongPress: widget.onLongPress,
+        onSecondaryTap: widget.onSecondaryTap,
+        onSecondaryTapDown: widget.onSecondaryTapDown,
+        child: widget.child,
       );
     }
-    return InkWell(
-      excludeFromSemantics: true,
-      mouseCursor: SystemMouseCursors.click,
-      canRequestFocus: false,
-      onTap: onTap,
-      onTapDown: onTapDown,
-      onLongPress: onLongPress,
-      onSecondaryTapDown: onSecondaryTapDown,
-      onSecondaryTap: onSecondaryTap,
-      borderRadius: borderRadius,
-      child: child,
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedScale(
+        scale: _hovered ? 1.028 : 1.0,
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOutCubic,
+        child: InkWell(
+          excludeFromSemantics: true,
+          mouseCursor: SystemMouseCursors.click,
+          canRequestFocus: false,
+          onTap: widget.onTap,
+          onTapDown: widget.onTapDown,
+          onLongPress: widget.onLongPress,
+          onSecondaryTapDown: widget.onSecondaryTapDown,
+          onSecondaryTap: widget.onSecondaryTap,
+          borderRadius: widget.borderRadius ?? BorderRadius.circular(InfuseStyle.cardRadius),
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

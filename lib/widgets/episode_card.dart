@@ -24,6 +24,7 @@ import '../utils/formatters.dart';
 import '../utils/media_quality_labels.dart';
 import '../widgets/media_context_menu.dart';
 import '../widgets/placeholder_container.dart';
+import '../theme/infuse_style.dart';
 import '../theme/mono_tokens.dart';
 import '../media/media_server_client.dart';
 
@@ -107,8 +108,23 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
     }
 
     for (final label in qualityLabels) {
-      addSeparator();
-      children.add(Text(label, style: mutedStyle));
+      children.add(
+        Padding(
+          padding: const EdgeInsets.only(left: 6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+            decoration: BoxDecoration(
+              color: tokens(context).text.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: InfuseStyle.rimBorder(context, alpha: 0.12), width: 0.5),
+            ),
+            child: Text(
+              label,
+              style: mutedStyle?.copyWith(fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 0.1),
+            ),
+          ),
+        ),
+      );
     }
 
     return Wrap(crossAxisAlignment: .center, runSpacing: 4, children: children);
@@ -156,51 +172,58 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
               onLongPress: showContextMenuFromTap,
               onSecondaryTapDown: storeTapPosition,
               onSecondaryTap: showContextMenuFromTap,
-              hoverColor: Theme.of(context).colorScheme.surface.withValues(alpha: 0.05),
+              hoverColor: tokens(context).text.withValues(alpha: 0.06),
               child: Container(
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(FocusTheme.defaultBorderRadius),
+                  borderRadius: BorderRadius.circular(InfuseStyle.cardRadius),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
                 child: Row(
                   crossAxisAlignment: .start,
                   children: [
                     SizedBox(
-                      width: 144,
+                      width: PlatformDetector.isDesktopOS() ? 176 : 144,
                       child: Stack(
                         children: [
-                          ClipRRect(
-                            borderRadius: const BorderRadius.all(Radius.circular(6)),
-                            child: AspectRatio(
-                              aspectRatio: 16 / 9,
-                              child: shouldBlur
-                                  ? ClipRect(
-                                      child: ImageFiltered(
-                                        imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                                        child: _buildEpisodeThumbnail(episode),
-                                      ),
-                                    )
-                                  : _buildEpisodeThumbnail(episode),
+                          Container(
+                            decoration: BoxDecoration(
+                              borderRadius: const BorderRadius.all(Radius.circular(10)),
+                              border: Border.all(color: InfuseStyle.rimBorder(context, alpha: 0.12), width: 0.75),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.all(Radius.circular(9.25)),
+                              child: AspectRatio(
+                                aspectRatio: 16 / 9,
+                                child: shouldBlur
+                                    ? ClipRect(
+                                        child: ImageFiltered(
+                                          imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                                          child: _buildEpisodeThumbnail(episode),
+                                        ),
+                                      )
+                                    : _buildEpisodeThumbnail(episode),
+                              ),
                             ),
                           ),
 
                           Positioned.fill(
                             child: Container(
                               decoration: BoxDecoration(
-                                borderRadius: const BorderRadius.all(Radius.circular(6)),
+                                borderRadius: const BorderRadius.all(Radius.circular(10)),
                                 gradient: LinearGradient(
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
-                                  colors: [Colors.transparent, Colors.black.withValues(alpha: 0.2)],
+                                  colors: [Colors.transparent, Colors.black.withValues(alpha: 0.28)],
                                 ),
                               ),
                               child: Center(
                                 child: Container(
-                                  padding: const EdgeInsets.all(6),
+                                  padding: const EdgeInsets.all(7),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.6),
+                                    color: const Color(0x99111215),
                                     shape: BoxShape.circle,
+                                    border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.75),
                                   ),
                                   child: const AppIcon(
                                     Symbols.play_arrow_rounded,
@@ -220,7 +243,7 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                       ),
                     ),
 
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 14),
 
                     Expanded(
                       child: Column(

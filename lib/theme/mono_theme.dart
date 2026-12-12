@@ -61,22 +61,22 @@ class MonoPalette {
   /// focus ring. The built-ins set it to [text], which keeps them monochrome.
   final Color accent;
 
-  // Neutral greys tuned for crisp contrast.
+  // Neutral greys tuned for Infuse 8 macOS cinema contrast.
   static const light = MonoPalette(
-    bg: Color(0xFFF7F7F8),
+    bg: Color(0xFFF5F5F7),
     surface: Color(0xFFFFFFFF),
-    outline: Color(0x19000000),
-    text: Color(0xFF111111),
-    textMuted: Color(0x99111111),
-    accent: Color(0xFF111111),
+    outline: Color(0x18000000),
+    text: Color(0xFF111114),
+    textMuted: Color(0x99111114),
+    accent: Color(0xFF111114),
   );
   static const dark = MonoPalette(
-    bg: Color(0xFF0E0F12),
-    surface: Color(0xFF15171C),
-    outline: Color(0x1FFFFFFF),
-    text: Color(0xFFEDEDED),
-    textMuted: Color(0x99EDEDED),
-    accent: Color(0xFFEDEDED),
+    bg: Color(0xFF111215),
+    surface: Color(0xFF1C1D22),
+    outline: Color(0x1AFFFFFF),
+    text: Color(0xFFF5F5F7),
+    textMuted: Color(0x9EF5F5F7),
+    accent: Color(0xFFF5F5F7),
   );
   static const oled = MonoPalette(
     bg: Color(0xFF000000), // Pure black for OLED

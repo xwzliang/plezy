@@ -30,6 +30,7 @@ import '../utils/library_grouping.dart';
 import 'music/equalizer_icon.dart';
 import '../providers/multi_server_provider.dart';
 import '../services/fullscreen_state_manager.dart';
+import '../theme/infuse_style.dart';
 import '../theme/mono_tokens.dart';
 import '../widgets/backend_badge.dart';
 import '../i18n/strings.g.dart';
@@ -166,30 +167,36 @@ class NavigationRailItem extends StatelessWidget {
     this.onNavigateRight,
   });
 
-  Color? _indicatorColorForLayout(MonoTokens t, {required bool focused, required bool collapsedLayout}) {
+  Color? _indicatorColorForLayout(
+    BuildContext context,
+    MonoTokens t, {
+    required bool focused,
+    required bool collapsedLayout,
+  }) {
     // The collapsed TV rail is a transparent overlay strip; a persistent
     // active pill over artwork is noise there, so it shows focus only.
     final showSelected = isSelected && !suppressSelectedBackground && !(collapsedLayout && PlatformDetector.isTV());
-    if (focused) return t.text.withValues(alpha: showSelected ? selectedFocusAlpha : focusAlpha);
-    if (showSelected) return t.text.withValues(alpha: 0.1);
+    final accent = InfuseStyle.accentOf(context);
+    if (focused) return accent.withValues(alpha: showSelected ? 0.26 : focusAlpha);
+    if (showSelected) return accent.withValues(alpha: 0.16);
     return null;
   }
 
-  Color? _indicatorColor(MonoTokens t, {required bool focused, required double expansion}) {
+  Color? _indicatorColor(BuildContext context, MonoTokens t, {required bool focused, required double expansion}) {
     return Color.lerp(
-      _indicatorColorForLayout(t, focused: focused, collapsedLayout: true),
-      _indicatorColorForLayout(t, focused: focused, collapsedLayout: false),
+      _indicatorColorForLayout(context, t, focused: focused, collapsedLayout: true),
+      _indicatorColorForLayout(context, t, focused: focused, collapsedLayout: false),
       expansion,
     );
   }
 
-  Widget _leadingIcon(MonoTokens t) =>
+  Widget _leadingIcon(BuildContext context, MonoTokens t) =>
       iconWidget ??
       AppIcon(
         isSelected && selectedIcon != null ? selectedIcon! : icon,
         fill: 1,
         size: iconSize,
-        color: isSelected ? t.accent : t.textMuted,
+        color: isSelected ? InfuseStyle.accentOf(context) : t.textMuted,
       );
 
   static double _collapsedItemWidth(BuildContext context) =>
@@ -210,10 +217,10 @@ class NavigationRailItem extends StatelessWidget {
             height: collapsedIndicatorHeight,
             alignment: .center,
             decoration: BoxDecoration(
-              color: _indicatorColor(t, focused: focused, expansion: 0),
-              borderRadius: BorderRadius.circular(MonoTokens.radiusFull),
+              color: _indicatorColor(context, t, focused: focused, expansion: 0),
+              borderRadius: BorderRadius.circular(InfuseStyle.sidebarItemRadius),
             ),
-            child: _leadingIcon(t),
+            child: _leadingIcon(context, t),
           ),
         ),
       ),
@@ -257,7 +264,7 @@ class NavigationRailItem extends StatelessWidget {
   }) {
     return Row(
       children: [
-        if (showLeading) _leadingIcon(t) else SizedBox(width: iconSize, height: iconSize),
+        if (showLeading) _leadingIcon(context, t) else SizedBox(width: iconSize, height: iconSize),
         const SizedBox(width: 11),
         Expanded(child: _labelAtOpacity(context, labelOpacity)),
         ?_trailingAtOpacity(labelOpacity),
@@ -271,8 +278,8 @@ class NavigationRailItem extends StatelessWidget {
       alignment: .centerLeft,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: fixedHeight ? 0 : 8),
       decoration: BoxDecoration(
-        color: _indicatorColor(t, focused: focused, expansion: 1),
-        borderRadius: BorderRadius.circular(MonoTokens.radiusFull),
+        color: _indicatorColor(context, t, focused: focused, expansion: 1),
+        borderRadius: BorderRadius.circular(InfuseStyle.sidebarItemRadius),
       ),
       child: _buildExpandedContent(context, t, labelOpacity: 1, showLeading: true),
     );
@@ -311,8 +318,8 @@ class NavigationRailItem extends StatelessWidget {
               width: lerpDouble(collapsedPillWidth, expandedContentWidth, expansion),
               height: lerpDouble(collapsedIndicatorHeight, expandedHeight, expansion),
               decoration: BoxDecoration(
-                color: _indicatorColor(t, focused: focused, expansion: expansion),
-                borderRadius: BorderRadius.circular(MonoTokens.radiusFull),
+                color: _indicatorColor(context, t, focused: focused, expansion: expansion),
+                borderRadius: BorderRadius.circular(InfuseStyle.sidebarItemRadius),
               ),
             ),
           ),
@@ -334,7 +341,7 @@ class NavigationRailItem extends StatelessWidget {
             child: SizedBox(
               width: iconSize,
               height: iconSize,
-              child: Center(child: _leadingIcon(t)),
+              child: Center(child: _leadingIcon(context, t)),
             ),
           ),
         ],
@@ -978,18 +985,19 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                           duration: expandDuration,
                           curve: expandCurve,
                           decoration: BoxDecoration(
-                            color: t.surface,
-                            // Open rails read as an M3E panel: rounded
-                            // trailing corners, extra-rounded plus an edge
-                            // shadow while floating over content (modal)
-                            // instead of pushing it.
-                            borderRadius: isCollapsed
-                                ? BorderRadius.zero
-                                : BorderRadius.horizontal(
-                                    right: Radius.circular(_isFloatingPanel ? overlayCornerRadius : t.radiusLg),
+                            color: _isFloatingPanel
+                                ? t.surface.withValues(alpha: 0.94)
+                                : InfuseStyle.sidebarFill(context),
+                            border: _isFloatingPanel
+                                ? null
+                                : Border(
+                                    right: BorderSide(color: InfuseStyle.rimBorder(context, alpha: 0.08), width: 1),
                                   ),
+                            borderRadius: isCollapsed || !_isFloatingPanel
+                                ? BorderRadius.zero
+                                : BorderRadius.horizontal(right: Radius.circular(overlayCornerRadius)),
                             boxShadow: _isFloatingPanel
-                                ? [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 24)]
+                                ? InfuseStyle.floatingShadow(opacity: 0.45, blur: 28, offsetY: 0)
                                 : const [],
                           ),
                         ),

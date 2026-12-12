@@ -20,7 +20,7 @@ import 'package:plezy/providers/libraries_provider.dart';
 import 'package:plezy/providers/multi_server_provider.dart';
 import 'package:plezy/services/multi_server_manager.dart';
 import 'package:plezy/services/settings_service.dart';
-import 'package:plezy/theme/mono_tokens.dart';
+import 'package:plezy/theme/infuse_style.dart';
 import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/widgets/app_icon.dart';
 import 'package:plezy/widgets/side_navigation_rail.dart';
@@ -255,8 +255,9 @@ void main() {
       tester.getSize(pillFinder),
       const Size(NavigationRailItem.collapsedIndicatorWidth, NavigationRailItem.collapsedIndicatorHeight),
     );
-    // Home is the selected tab: the pill carries the active indicator tint.
-    expect(_railItemDecoration(tester, homeItem)?.color, testMonoTokens.text.withValues(alpha: 0.1));
+    // Home is the selected tab: the pill carries the active Infuse accent tint.
+    final homeContext = tester.element(homeItem);
+    expect(_railItemDecoration(tester, homeItem)?.color, InfuseStyle.accentOf(homeContext).withValues(alpha: 0.16));
 
     // Pill (and its icon) are centered in the rail.
     final rail = find.descendant(of: find.byType(SideNavigationRail), matching: find.byType(AnimatedContainer)).first;
@@ -272,7 +273,7 @@ void main() {
     final homeItem = find.byType(NavigationRailItem).first;
     final indicator = find.descendant(of: homeItem, matching: find.byType(Container)).first;
     expect(tester.getSize(indicator), const Size(SideNavigationRailState.expandedWidth - 24, 48));
-    expect(_railItemDecoration(tester, homeItem)?.borderRadius, BorderRadius.circular(MonoTokens.radiusFull));
+    expect(_railItemDecoration(tester, homeItem)?.borderRadius, BorderRadius.circular(InfuseStyle.sidebarItemRadius));
   });
 
   testWidgets('expanded TV rail keeps a transparent surface', (tester) async {
@@ -326,7 +327,11 @@ void main() {
     await _pumpBasicRail(tester, alwaysExpanded: true);
 
     final selectedItem = find.byType(NavigationRailItem).first;
-    expect(_railItemDecoration(tester, selectedItem)?.color, testMonoTokens.text.withValues(alpha: 0.1));
+    final selectedContext = tester.element(selectedItem);
+    expect(
+      _railItemDecoration(tester, selectedItem)?.color,
+      InfuseStyle.accentOf(selectedContext).withValues(alpha: 0.16),
+    );
   });
 
   testWidgets('D-pad sidebar focus hides selected item background after focus moves', (tester) async {

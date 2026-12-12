@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../focus/dpad_navigator.dart';
 import '../../../focus/key_event_utils.dart';
 import '../../../services/settings_service.dart';
+import '../../../theme/infuse_style.dart';
 import '../../../services/video_volume_controller.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../focus/focus_theme.dart';
@@ -198,7 +199,8 @@ class _VolumeControlState extends State<VolumeControl> {
             ),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              trackHeight: 8,
+              trackHeight: 6,
+              thumbColor: Colors.white,
               trackGap: 0,
               padding: .zero,
               overlayShape: const RoundSliderOverlayShape(overlayRadius: 0),
@@ -217,8 +219,8 @@ class _VolumeControlState extends State<VolumeControl> {
                 label: '${volume.round()}%',
                 onChanged: widget.volumeController.preview,
                 onChangeEnd: widget.volumeController.commit,
-                activeColor: Colors.white,
-                inactiveColor: Colors.white.withValues(alpha: 0.3),
+                activeColor: InfuseStyle.accentOf(context),
+                inactiveColor: Colors.white.withValues(alpha: 0.28),
               ),
             ),
           ),
