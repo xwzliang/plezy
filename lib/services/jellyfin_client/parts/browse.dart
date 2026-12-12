@@ -2818,27 +2818,35 @@ mixin _JellyfinBrowseMethods on _JellyfinClientInternals {
     Duration? timeout,
     bool allowEndpointFailover = true,
   }) {
-    if (retry == null) {
-      return _http.get(
-        path,
-        queryParameters: queryParameters,
-        abort: abort,
-        timeout: timeout,
-        allowEndpointFailover: allowEndpointFailover,
+    Future<MediaServerResponse> send(String targetPath) {
+      if (retry == null) {
+        return _http.get(
+          targetPath,
+          queryParameters: queryParameters,
+          abort: abort,
+          timeout: timeout,
+          allowEndpointFailover: allowEndpointFailover,
+        );
+      }
+      abort?.throwIfAborted();
+      return retryTransientMediaServerCall(
+        operation: retry.operation,
+        deadline: retry.deadline,
+        call: (timeout, attemptAbort) => _http.get(
+          targetPath,
+          queryParameters: queryParameters,
+          timeout: timeout,
+          abort: attemptAbort,
+          allowEndpointFailover: false,
+        ),
       );
     }
-    abort?.throwIfAborted();
-    return retryTransientMediaServerCall(
-      operation: retry.operation,
-      deadline: retry.deadline,
-      call: (timeout, attemptAbort) => _http.get(
-        path,
-        queryParameters: queryParameters,
-        timeout: timeout,
-        abort: attemptAbort,
-        allowEndpointFailover: false,
-      ),
-    );
+
+    final legacyPath = paths.legacyUserScopedPath(path);
+    if (legacyPath == null) {
+      return send(path);
+    }
+    return _withUserScopedFallback((p) => send(p.useUserScopedItemRoutes ? legacyPath : path));
   }
 
   Future<List<Map<String, dynamic>>> _fetchItemsArray(

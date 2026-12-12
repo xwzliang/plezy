@@ -113,6 +113,14 @@ mixin _JellyfinClientInternals on MediaServerCacheMixin {
   MediaBrowserPaths get paths;
   FailoverHttpClient get _http;
 
+  /// Executes [send] against the current [paths], retrying once with legacy
+  /// user-scoped `/Users/{uid}/...` routes when a pre-10.9 Jellyfin server
+  /// answers 404 (or 400 when [retryOn400] is true, e.g. `/Users/Me`).
+  Future<MediaServerResponse> _withUserScopedFallback(
+    Future<MediaServerResponse> Function(MediaBrowserPaths paths) send, {
+    bool retryOn400 = false,
+  });
+
   /// Cached `DisplayPreferences` value: whether `/Shows/NextUp` requests carry
   /// `EnableRewatching=true`. Written by the account-preferences part, read by
   /// the browse part on every Next Up request, so it is declared here.
@@ -393,9 +401,37 @@ class JellyfinClient
   MediaBrowserDialect get dialect => _connection.dialect;
 
   /// Route builders for the endpoints where the two dialects diverge.
+  /// Mutable so Jellyfin < 10.9 servers can latch onto user-scoped routes
+  /// automatically after a 404 on a 10.9+ unprefixed route.
   @override
   MediaBrowserPaths get paths => _paths;
-  final MediaBrowserPaths _paths;
+  MediaBrowserPaths _paths;
+
+  @override
+  Future<MediaServerResponse> _withUserScopedFallback(
+    Future<MediaServerResponse> Function(MediaBrowserPaths paths) send, {
+    bool retryOn400 = false,
+  }) async {
+    final initialPaths = _paths;
+    final response = await send(initialPaths);
+    final isMissingRoute = response.statusCode == 404 || (retryOn400 && response.statusCode == 400);
+    if (!isMissingRoute || initialPaths.useUserScopedItemRoutes || dialect != MediaBrowserDialect.jellyfin) {
+      return response;
+    }
+
+    final legacyPaths = initialPaths.withUserScopedItemRoutes();
+    final fallbackResponse = await send(legacyPaths);
+    if (fallbackResponse.statusCode >= 200 && fallbackResponse.statusCode < 300) {
+      if (!_paths.useUserScopedItemRoutes) {
+        _paths = legacyPaths;
+        appLogger.i(
+          'JellyfinClient: server ${_connection.serverName} requires legacy user-scoped routes (pre-10.9); switching paths',
+        );
+      }
+      return fallbackResponse;
+    }
+    return response;
+  }
 
   @override
   final FailoverHttpClient _http;
@@ -562,10 +598,9 @@ class JellyfinClient
   Future<HealthStatus> checkHealth() async {
     try {
       // Same dead-pooled-socket case as Plex's probe (#2915).
-      final response = await _http.get(
-        paths.currentUser,
-        timeout: MediaServerTimeouts.jellyfinProbe,
-        retryTimeoutInPlace: true,
+      final response = await _withUserScopedFallback(
+        (p) => _http.get(p.currentUser, timeout: MediaServerTimeouts.jellyfinProbe, retryTimeoutInPlace: true),
+        retryOn400: true,
       );
       final ok = response.statusCode >= 200 && response.statusCode < 300;
       if (ok) {

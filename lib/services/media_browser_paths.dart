@@ -15,17 +15,43 @@ import '../media/media_browser_dialect.dart';
 /// `/Sessions/Playing*`, `/Items/{id}/PlaybackInfo`, image and stream routes)
 /// deliberately do not appear here.
 class MediaBrowserPaths {
-  const MediaBrowserPaths({required this.dialect, required this.userId});
+  const MediaBrowserPaths({required this.dialect, required this.userId}) : _useUserScopedItemRoutes = null;
+
+  const MediaBrowserPaths._(this._useUserScopedItemRoutes, {required this.dialect, required this.userId});
 
   final MediaBrowserDialect dialect;
   final String userId;
+  final bool? _useUserScopedItemRoutes;
+
+  /// Whether user-scoped `/Users/{uid}/...` routes are used instead of the
+  /// Jellyfin 10.9+ unprefixed spellings (`/UserPlayedItems/...`,
+  /// `/UserItems/Resume`, `/Users/Me`, etc.). Always true for Emby; also
+  /// enabled automatically for Jellyfin < 10.9 servers that return 404 on the
+  /// 10.9+ routes.
+  bool get useUserScopedItemRoutes => _useUserScopedItemRoutes ?? dialect.requiresUserScopedItemRoutes;
+
+  /// Returns a copy configured to use user-scoped `/Users/{uid}/...` routes.
+  MediaBrowserPaths withUserScopedItemRoutes() =>
+      useUserScopedItemRoutes ? this : MediaBrowserPaths._(true, dialect: dialect, userId: userId);
+
+  /// Maps a Jellyfin 10.9+ unprefixed item-list path back to its pre-10.9
+  /// user-scoped equivalent, or returns `null` if [path] is already
+  /// user-scoped or has no user-scoped counterpart.
+  String? legacyUserScopedPath(String path) {
+    if (useUserScopedItemRoutes) return null;
+    if (path == '/UserItems/Resume') return '$_user/Items/Resume';
+    if (path.startsWith('/Items/') && (path.endsWith('/LocalTrailers') || path.endsWith('/SpecialFeatures'))) {
+      return '$_user$path';
+    }
+    return null;
+  }
 
   String get _user => '/Users/${Uri.encodeComponent(userId)}';
 
   static String _id(String itemId) => Uri.encodeComponent(itemId);
 
   /// The authenticated user's own DTO — health probe and user-preference read.
-  String get currentUser => dialect.requiresUserScopedItemRoutes ? _user : '/Users/Me';
+  String get currentUser => useUserScopedItemRoutes ? _user : '/Users/Me';
 
   /// Whole-object user-configuration write. Jellyfin's modern spelling is
   /// `POST /Users/Configuration?userId=`, but this legacy user-scoped route is
@@ -47,11 +73,11 @@ class MediaBrowserPaths {
   /// one zero-position next episode per started series, and it is the only
   /// listing that honours `HideFromResume` — see
   /// [MediaBrowserDialect.resumeReturnsOnlyStartedItems].
-  String get resumeItems => dialect.requiresUserScopedItemRoutes ? '$_user/Items/Resume' : '/UserItems/Resume';
+  String get resumeItems => useUserScopedItemRoutes ? '$_user/Items/Resume' : '/UserItems/Resume';
 
   /// Played flag write route (`POST` to mark, `DELETE` to unmark).
   String playedItem(String itemId) =>
-      dialect.requiresUserScopedItemRoutes ? '$_user/PlayedItems/${_id(itemId)}' : '/UserPlayedItems/${_id(itemId)}';
+      useUserScopedItemRoutes ? '$_user/PlayedItems/${_id(itemId)}' : '/UserPlayedItems/${_id(itemId)}';
 
   /// Per-user playback-state write. `POST` with `{"PlaybackPositionTicks": 0}`
   /// clears the resume bookmark while leaving `Played` untouched (verified on
@@ -61,28 +87,24 @@ class MediaBrowserPaths {
   /// `UserData.PlaybackPositionTicks > 0` — `Played` is not consulted — so this
   /// is the only route that can guarantee a finished item stops being
   /// resumable. See [MediaServerClient.markWatched].
-  String userItemData(String itemId) => dialect.requiresUserScopedItemRoutes
-      ? '$_user/Items/${_id(itemId)}/UserData'
-      : '/UserItems/${_id(itemId)}/UserData';
+  String userItemData(String itemId) =>
+      useUserScopedItemRoutes ? '$_user/Items/${_id(itemId)}/UserData' : '/UserItems/${_id(itemId)}/UserData';
 
   /// Favourite flag write route (`POST` to add, `DELETE` to remove).
-  String favoriteItem(String itemId) => dialect.requiresUserScopedItemRoutes
-      ? '$_user/FavoriteItems/${_id(itemId)}'
-      : '/UserFavoriteItems/${_id(itemId)}';
+  String favoriteItem(String itemId) =>
+      useUserScopedItemRoutes ? '$_user/FavoriteItems/${_id(itemId)}' : '/UserFavoriteItems/${_id(itemId)}';
 
   /// Thumbs-up/down write route (`POST ?Likes=`, `DELETE` to clear).
   String itemRating(String itemId) =>
-      dialect.requiresUserScopedItemRoutes ? '$_user/Items/${_id(itemId)}/Rating' : '/UserItems/${_id(itemId)}/Rating';
+      useUserScopedItemRoutes ? '$_user/Items/${_id(itemId)}/Rating' : '/UserItems/${_id(itemId)}/Rating';
 
   /// Trailers attached to a movie/series.
-  String localTrailers(String itemId) => dialect.requiresUserScopedItemRoutes
-      ? '$_user/Items/${_id(itemId)}/LocalTrailers'
-      : '/Items/${_id(itemId)}/LocalTrailers';
+  String localTrailers(String itemId) =>
+      useUserScopedItemRoutes ? '$_user/Items/${_id(itemId)}/LocalTrailers' : '/Items/${_id(itemId)}/LocalTrailers';
 
   /// Extras/behind-the-scenes children.
-  String specialFeatures(String itemId) => dialect.requiresUserScopedItemRoutes
-      ? '$_user/Items/${_id(itemId)}/SpecialFeatures'
-      : '/Items/${_id(itemId)}/SpecialFeatures';
+  String specialFeatures(String itemId) =>
+      useUserScopedItemRoutes ? '$_user/Items/${_id(itemId)}/SpecialFeatures' : '/Items/${_id(itemId)}/SpecialFeatures';
 
   /// Hide an item from Continue Watching without touching its playback
   /// position (`?Hide=true` to hide, `?Hide=false` to restore). Honoured only

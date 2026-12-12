@@ -44,4 +44,32 @@ void main() {
       expect(hostile.resumeItems, '/Users/u%2F1/Items/Resume');
     });
   });
+
+  group('Jellyfin pre-10.9 legacy user-scoped override', () {
+    final legacy = jellyfin.withUserScopedItemRoutes();
+
+    test('switches every 10.9+ route to its /Users/{uid} spelling', () {
+      expect(legacy.useUserScopedItemRoutes, isTrue);
+      expect(legacy.currentUser, '/Users/user-1');
+      expect(legacy.resumeItems, '/Users/user-1/Items/Resume');
+      expect(legacy.playedItem('item-9'), '/Users/user-1/PlayedItems/item-9');
+      expect(legacy.userItemData('item-9'), '/Users/user-1/Items/item-9/UserData');
+      expect(legacy.favoriteItem('item-9'), '/Users/user-1/FavoriteItems/item-9');
+      expect(legacy.itemRating('item-9'), '/Users/user-1/Items/item-9/Rating');
+      expect(legacy.localTrailers('item-9'), '/Users/user-1/Items/item-9/LocalTrailers');
+      expect(legacy.specialFeatures('item-9'), '/Users/user-1/Items/item-9/SpecialFeatures');
+    });
+
+    test('legacyUserScopedPath maps only 10.9+ unprefixed item-list routes', () {
+      expect(jellyfin.legacyUserScopedPath('/UserItems/Resume'), '/Users/user-1/Items/Resume');
+      expect(jellyfin.legacyUserScopedPath('/Items/item-9/LocalTrailers'), '/Users/user-1/Items/item-9/LocalTrailers');
+      expect(
+        jellyfin.legacyUserScopedPath('/Items/item-9/SpecialFeatures'),
+        '/Users/user-1/Items/item-9/SpecialFeatures',
+      );
+      expect(jellyfin.legacyUserScopedPath('/Items'), isNull);
+      expect(jellyfin.legacyUserScopedPath('/Shows/NextUp'), isNull);
+      expect(legacy.legacyUserScopedPath('/UserItems/Resume'), isNull);
+    });
+  });
 }

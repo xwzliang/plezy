@@ -17,7 +17,9 @@ mixin _JellyfinWatchStateMethods on _JellyfinClientInternals {
   /// resets their children recursively, so nothing extra is owed here.
   @override
   Future<void> markWatched(MediaItem item) async {
-    final response = await _http.post(paths.playedItem(item.id), queryParameters: {'userId': connection.userId});
+    final response = await _withUserScopedFallback(
+      (p) => _http.post(p.playedItem(item.id), queryParameters: {'userId': connection.userId}),
+    );
     throwIfHttpError(response);
 
     final data = response.data;
@@ -30,17 +32,21 @@ mixin _JellyfinWatchStateMethods on _JellyfinClientInternals {
 
   /// Drop [itemId]'s resume bookmark without touching its played flag.
   Future<void> _clearResumePosition(String itemId) async {
-    final response = await _http.post(
-      paths.userItemData(itemId),
-      queryParameters: {'userId': connection.userId},
-      body: {'PlaybackPositionTicks': 0},
+    final response = await _withUserScopedFallback(
+      (p) => _http.post(
+        p.userItemData(itemId),
+        queryParameters: {'userId': connection.userId},
+        body: {'PlaybackPositionTicks': 0},
+      ),
     );
     throwIfHttpError(response);
   }
 
   @override
   Future<void> markUnwatched(MediaItem item) async {
-    final response = await _http.delete(paths.playedItem(item.id), queryParameters: {'userId': connection.userId});
+    final response = await _withUserScopedFallback(
+      (p) => _http.delete(p.playedItem(item.id), queryParameters: {'userId': connection.userId}),
+    );
     throwIfHttpError(response);
   }
 
@@ -72,12 +78,14 @@ mixin _JellyfinWatchStateMethods on _JellyfinClientInternals {
     // (POST Likes=true), and the rest as a dislike (POST Likes=false).
     // No longer reachable from the rate sheet, which uses [setFavorite]
     // for MediaBrowser servers instead; kept as transport for the abstract member.
-    final response = rating < 0
-        ? await _http.delete(paths.itemRating(item.id), queryParameters: {'userId': connection.userId})
-        : await _http.post(
-            paths.itemRating(item.id),
-            queryParameters: {'userId': connection.userId, 'Likes': (rating >= 6.0).toString()},
-          );
+    final response = await _withUserScopedFallback(
+      (p) => rating < 0
+          ? _http.delete(p.itemRating(item.id), queryParameters: {'userId': connection.userId})
+          : _http.post(
+              p.itemRating(item.id),
+              queryParameters: {'userId': connection.userId, 'Likes': (rating >= 6.0).toString()},
+            ),
+    );
     throwIfHttpError(response);
   }
 
@@ -87,10 +95,12 @@ mixin _JellyfinWatchStateMethods on _JellyfinClientInternals {
   /// Toggle the per-user `IsFavorite` flag for [itemId]. Backs [setFavorite]
   /// and the live-TV favorite-channel adapter; works on either MediaBrowser dialect.
   Future<void> _setItemFavorite(String itemId, bool isFavorite) async {
-    final path = paths.favoriteItem(itemId);
-    final response = isFavorite
-        ? await _http.post(path, queryParameters: {'userId': connection.userId})
-        : await _http.delete(path, queryParameters: {'userId': connection.userId});
+    final response = await _withUserScopedFallback((p) {
+      final path = p.favoriteItem(itemId);
+      return isFavorite
+          ? _http.post(path, queryParameters: {'userId': connection.userId})
+          : _http.delete(path, queryParameters: {'userId': connection.userId});
+    });
     throwIfHttpError(response);
   }
 }

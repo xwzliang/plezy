@@ -23,7 +23,7 @@ mixin _JellyfinAccountPreferencesMethods on _JellyfinClientInternals {
   Future<AccountPreferences> fetchAccountPreferences({void Function()? checkCurrent}) async {
     // Independent rows on the same server; the pair costs one round trip.
     final responses = await Future.wait([
-      _http.get(paths.currentUser),
+      _withUserScopedFallback((p) => _http.get(p.currentUser), retryOn400: true),
       _http.get(
         MediaBrowserPaths.displayPreferences(JellyfinDisplayPreferences.displayPreferencesId),
         queryParameters: _displayPreferencesQuery,
@@ -69,7 +69,7 @@ mixin _JellyfinAccountPreferencesMethods on _JellyfinClientInternals {
       return fetchAccountPreferences(checkCurrent: checkCurrent);
     }
 
-    final readResponse = await _http.get(paths.currentUser);
+    final readResponse = await _withUserScopedFallback((p) => _http.get(p.currentUser), retryOn400: true);
     throwIfHttpError(readResponse);
     final configuration = _accountConfiguration(readResponse.data);
     if (configuration == null) {
