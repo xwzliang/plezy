@@ -53,6 +53,7 @@ import 'package:plezy/utils/video_player_navigation.dart';
 import 'package:plezy/widgets/collapsible_text.dart';
 import 'package:plezy/widgets/cycling_media_backdrop.dart';
 import 'package:plezy/widgets/episode_card.dart';
+import 'package:plezy/widgets/infuse_episode_shelf.dart';
 import 'package:plezy/widgets/fitted_metadata_line.dart';
 import 'package:plezy/widgets/fitting_title_text.dart';
 import 'package:plezy/widgets/focusable_tab_chip.dart';
@@ -1866,7 +1867,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    Finder episodeCardFor(String title) => find.ancestor(of: find.text(title), matching: find.byType(EpisodeCard));
+    Finder episodeCardFor(String title) => find.ancestor(of: find.text(title), matching: find.byType(InfuseEpisodeCard));
 
     bool episodeRowWatched(WidgetTester tester, String title) {
       final card = episodeCardFor(title);
@@ -1881,7 +1882,7 @@ void main() {
     bool episodeRowHasProgress(WidgetTester tester, String title) {
       final card = episodeCardFor(title);
       expect(card, findsOneWidget, reason: 'episode row "$title" should be visible');
-      return tester.any(find.descendant(of: card, matching: find.byType(LinearProgressIndicator)));
+      return tester.any(find.descendant(of: card, matching: find.byType(MediaProgressBar)));
     }
 
     Future<void> emit(WidgetTester tester, void Function() send) async {
@@ -2693,16 +2694,15 @@ void main() {
       );
 
       await pumpPhoneDetail(tester, client, show);
-      final list = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).first;
+      final shelfScrollable = find.descendant(
+        of: find.byType(InfuseEpisodeShelf),
+        matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right),
+      );
       int continuationRequests() =>
           client.childrenPageCalls.where((call) => call.parentId == season1.id && call.start == 200).length;
       Future<void> scrollToEnd({required int untilRequests}) async {
-        // Back off first: paging reacts to scrolling, and the list may already
-        // rest at its end.
-        await tester.drag(list, const Offset(0, 1000));
-        await tester.pump();
         for (var i = 0; i < 40 && continuationRequests() < untilRequests; i++) {
-          await tester.drag(list, const Offset(0, -4000));
+          await tester.drag(shelfScrollable, const Offset(-4000, 0));
           await tester.pump();
         }
       }
@@ -2711,7 +2711,7 @@ void main() {
       expect(continuationRequests(), 1);
 
       // Refresh the season while its old continuation is still in flight.
-      final refresh = tester.widget<EpisodeCard>(find.byType(EpisodeCard).first).onListRefresh!();
+      final refresh = tester.widget<InfuseEpisodeShelf>(find.byType(InfuseEpisodeShelf)).onListRefresh!();
       await tester.pump();
       await refresh;
       await tester.pump();
@@ -2727,12 +2727,54 @@ void main() {
       // The refreshed first page asks for its own continuation.
       await scrollToEnd(untilRequests: 2);
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.drag(list, const Offset(0, -100000));
-      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        final shelfPos = tester.state<ScrollableState>(shelfScrollable).position;
+        if (shelfPos.pixels >= shelfPos.maxScrollExtent && episodeCardFor('250. Episode S1E250').evaluate().isNotEmpty) {
+          break;
+        }
+        shelfPos.jumpTo(shelfPos.maxScrollExtent);
+        await tester.pump();
+      }
 
       expect(find.textContaining('Stale S1E'), findsNothing);
       expect(continuationRequests(), 2);
       expect(episodeCardFor('250. Episode S1E250'), findsOneWidget);
+    });
+
+    testWidgets('iOS iPad layout renders horizontal InfuseEpisodeShelf and auto-centers first unwatched', (
+      tester,
+    ) async {
+      final show = buildShow();
+      final season1 = buildSeason(show, 1);
+      final episodes = [
+        for (var i = 1; i <= 12; i++)
+          buildEpisode(show, season1, i).copyWith(viewCount: i <= 6 ? 1 : null),
+      ];
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season1],
+          season1.id: episodes,
+        },
+      );
+
+      await pumpPhoneDetail(
+        tester,
+        client,
+        show,
+        theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.iOS),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(InfuseEpisodeShelf), findsOneWidget);
+      final shelfScrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(InfuseEpisodeShelf),
+          matching: find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.right),
+        ),
+      );
+      expect(shelfScrollable.position.pixels, greaterThan(0));
+      expect(episodeCardFor('7. Episode S1E7'), findsOneWidget);
     });
 
     testWidgets('deleting the selected season moves the selection to its neighbour', (tester) async {
@@ -2907,6 +2949,7 @@ void main() {
       expect(find.byType(FocusableActionBar), findsNothing);
       expect(find.byType(TvBrowseRail), findsNothing);
       expect(find.byType(EpisodeCard), findsNothing);
+      expect(find.byType(InfuseEpisodeCard), findsNothing);
       expect(find.byKey(const ValueKey('detail_playback_tracks')), findsNothing);
     }
 

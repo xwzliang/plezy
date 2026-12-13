@@ -2960,7 +2960,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       );
     }
 
-    if (!PlatformDetector.isTV() && !PlatformDetector.isMobile(context)) {
+    if (!PlatformDetector.isTV()) {
       return InfuseEpisodeShelf(
         episodes: _episodes,
         client: client,
@@ -2973,6 +2973,9 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         onEpisodeTap: (episode) => unawaited(onEpisodeTap(episode)),
         onRefresh: widget.isOffline ? null : _refreshItemInPlace,
         onListRefresh: widget.isOffline ? null : _refreshCurrentEpisodes,
+        onReachEnd: _episodeListHasMore && !_episodeListLoadingMore && !_episodeListPageError
+            ? () => unawaited(_loadMoreEpisodeList())
+            : null,
         tail: hasTail ? _buildEpisodeListTail() : null,
       );
     }

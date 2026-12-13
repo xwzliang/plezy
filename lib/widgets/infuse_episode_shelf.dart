@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
@@ -46,6 +47,7 @@ class InfuseEpisodeShelf extends StatefulWidget {
   final ValueChanged<MediaItem> onEpisodeTap;
   final Future<void> Function(MediaItem source)? onRefresh;
   final Future<void> Function()? onListRefresh;
+  final VoidCallback? onReachEnd;
   final Widget? tail;
 
   const InfuseEpisodeShelf({
@@ -60,6 +62,7 @@ class InfuseEpisodeShelf extends StatefulWidget {
     required this.onEpisodeTap,
     this.onRefresh,
     this.onListRefresh,
+    this.onReachEnd,
     this.tail,
   });
 
@@ -101,6 +104,7 @@ class InfuseEpisodeShelf extends StatefulWidget {
 class _InfuseEpisodeShelfState extends State<InfuseEpisodeShelf> {
   final ScrollController _scrollController = ScrollController();
   String? _centeredListSignature;
+  bool _userScrolled = false;
 
   String? get _listSignature {
     if (widget.episodes.isEmpty) return null;
@@ -111,6 +115,7 @@ class _InfuseEpisodeShelfState extends State<InfuseEpisodeShelf> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _scheduleCenterTarget(animate: false);
   }
 
@@ -118,14 +123,27 @@ class _InfuseEpisodeShelfState extends State<InfuseEpisodeShelf> {
   void didUpdateWidget(covariant InfuseEpisodeShelf oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_listSignature != _centeredListSignature) {
+      _userScrolled = false;
       _scheduleCenterTarget(animate: _centeredListSignature != null);
+    } else if (!_userScrolled && oldWidget.onDeckItemId != widget.onDeckItemId && widget.onDeckItemId != null) {
+      _scheduleCenterTarget(animate: true);
     }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    final onReachEnd = widget.onReachEnd;
+    if (onReachEnd == null || !_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.maxScrollExtent > 0 && pos.pixels >= pos.maxScrollExtent - 600) {
+      onReachEnd();
+    }
   }
 
   void _scheduleCenterTarget({required bool animate}) {
@@ -164,7 +182,14 @@ class _InfuseEpisodeShelfState extends State<InfuseEpisodeShelf> {
       pref: SettingsService.hideSpoilers,
       builder: (context, hideSpoilers, _) => SizedBox(
         height: InfuseEpisodeShelf.shelfHeight,
-        child: HorizontalScrollWithArrows(
+        child: NotificationListener<UserScrollNotification>(
+          onNotification: (notification) {
+            if (notification.direction != ScrollDirection.idle) {
+              _userScrolled = true;
+            }
+            return false;
+          },
+          child: HorizontalScrollWithArrows(
           controller: _scrollController,
           builder: (controller) => ListView.separated(
             controller: controller,
@@ -177,7 +202,7 @@ class _InfuseEpisodeShelfState extends State<InfuseEpisodeShelf> {
                 return Center(child: widget.tail!);
               }
               final episode = widget.episodes[index];
-              return _InfuseEpisodeCard(
+              return InfuseEpisodeCard(
                 episode: episode,
                 client: widget.client,
                 isOffline: widget.isOffline,
@@ -193,12 +218,13 @@ class _InfuseEpisodeShelfState extends State<InfuseEpisodeShelf> {
             },
           ),
         ),
+        ),
       ),
     );
   }
 }
 
-class _InfuseEpisodeCard extends StatefulWidget {
+class InfuseEpisodeCard extends StatefulWidget {
   final MediaItem episode;
   final MediaServerClient? client;
   final bool isOffline;
@@ -211,7 +237,8 @@ class _InfuseEpisodeCard extends StatefulWidget {
   final Future<void> Function(MediaItem source)? onRefresh;
   final Future<void> Function()? onListRefresh;
 
-  const _InfuseEpisodeCard({
+  const InfuseEpisodeCard({
+    super.key,
     required this.episode,
     required this.client,
     required this.isOffline,
@@ -226,10 +253,10 @@ class _InfuseEpisodeCard extends StatefulWidget {
   });
 
   @override
-  State<_InfuseEpisodeCard> createState() => _InfuseEpisodeCardState();
+  State<InfuseEpisodeCard> createState() => _InfuseEpisodeCardState();
 }
 
-class _InfuseEpisodeCardState extends State<_InfuseEpisodeCard> with ContextMenuTapMixin<_InfuseEpisodeCard> {
+class _InfuseEpisodeCardState extends State<InfuseEpisodeCard> with ContextMenuTapMixin<InfuseEpisodeCard> {
   bool _hovered = false;
 
   @override
