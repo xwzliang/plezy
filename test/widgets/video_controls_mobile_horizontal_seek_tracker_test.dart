@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/widgets/video_controls/helpers/mobile_horizontal_seek_tracker.dart';
+import 'package:plezy/widgets/video_controls/video_controls.dart';
 import 'package:plezy/widgets/video_controls/widgets/mobile_horizontal_seek_indicator.dart';
 
 void main() {
@@ -94,5 +96,78 @@ void main() {
     );
     expect(find.text('-1:15'), findsOneWidget);
     expect(find.text('11:19 / 45:00'), findsOneWidget);
+  });
+
+  group('fallbackNextEpisodeMarkerFor', () {
+    test('returns a credits marker covering the final 45s for a 22-minute episode without credits markers', () {
+      final marker = fallbackNextEpisodeMarkerFor(
+        duration: const Duration(minutes: 22),
+        isEpisode: true,
+        hasNextEpisode: true,
+        isLive: false,
+        markers: const [],
+      );
+      expect(marker, isNotNull);
+      expect(marker!.id, fallbackNextEpisodeMarkerId);
+      expect(marker.isCredits, isTrue);
+      expect(marker.endTime, const Duration(minutes: 22));
+      expect(marker.startTime, const Duration(minutes: 21, seconds: 15));
+      expect(marker.containsPosition(const Duration(minutes: 21, seconds: 10)), isFalse);
+      expect(marker.containsPosition(const Duration(minutes: 21, seconds: 20)), isTrue);
+    });
+
+    test('returns null when a real credits marker already exists, or for movies / last episode / live', () {
+      final existingCredits = MediaMarker(id: 1, type: 'credits', startTimeOffset: 1200000, endTimeOffset: 1320000);
+      expect(
+        fallbackNextEpisodeMarkerFor(
+          duration: const Duration(minutes: 22),
+          isEpisode: true,
+          hasNextEpisode: true,
+          isLive: false,
+          markers: [existingCredits],
+        ),
+        isNull,
+      );
+      expect(
+        fallbackNextEpisodeMarkerFor(
+          duration: const Duration(minutes: 22),
+          isEpisode: false,
+          hasNextEpisode: true,
+          isLive: false,
+          markers: const [],
+        ),
+        isNull,
+      );
+      expect(
+        fallbackNextEpisodeMarkerFor(
+          duration: const Duration(minutes: 22),
+          isEpisode: true,
+          hasNextEpisode: false,
+          isLive: false,
+          markers: const [],
+        ),
+        isNull,
+      );
+      expect(
+        fallbackNextEpisodeMarkerFor(
+          duration: const Duration(minutes: 22),
+          isEpisode: true,
+          hasNextEpisode: true,
+          isLive: true,
+          markers: const [],
+        ),
+        isNull,
+      );
+      expect(
+        fallbackNextEpisodeMarkerFor(
+          duration: const Duration(seconds: 90),
+          isEpisode: true,
+          hasNextEpisode: true,
+          isLive: false,
+          markers: const [],
+        ),
+        isNull,
+      );
+    });
   });
 }

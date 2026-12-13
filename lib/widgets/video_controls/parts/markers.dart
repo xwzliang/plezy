@@ -1,5 +1,34 @@
 part of '../video_controls.dart';
 
+/// Synthetic marker ID for the Infuse-style end-of-episode "Next Episode"
+/// fallback prompt when the server / file has no credits marker of its own.
+const int fallbackNextEpisodeMarkerId = -999;
+
+/// Returns a synthetic end-of-episode credits marker covering the final stretch
+/// of an episode (last 5% clamped to 25–45 s) when no server or chapter credits
+/// marker exists and a next episode is available.
+MediaMarker? fallbackNextEpisodeMarkerFor({
+  required Duration duration,
+  required bool isEpisode,
+  required bool hasNextEpisode,
+  required bool isLive,
+  required List<MediaMarker> markers,
+}) {
+  if (!isEpisode || !hasNextEpisode || isLive || duration < const Duration(minutes: 2)) {
+    return null;
+  }
+  if (markers.any((m) => m.isCredits)) {
+    return null;
+  }
+  final leadMs = (duration.inMilliseconds * 0.05).round().clamp(25000, 45000);
+  return MediaMarker(
+    id: fallbackNextEpisodeMarkerId,
+    type: 'credits',
+    startTimeOffset: duration.inMilliseconds - leadMs,
+    endTimeOffset: duration.inMilliseconds,
+  );
+}
+
 extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
   void _listenToPosition() {
     _positionSubscription = widget.player.streams.position.listen((position) {
@@ -12,7 +41,7 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
   }
 
   void _syncCurrentMarkerForPosition(Duration position) {
-    if (!_hasRenderedFirstFrame || _markers.isEmpty || !_markersLoaded) {
+    if (!_hasRenderedFirstFrame || !_markersLoaded) {
       _clearCurrentMarker();
       return;
     }
@@ -27,6 +56,19 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
       if (marker.containsPosition(position)) {
         foundMarker = marker;
         break;
+      }
+    }
+
+    if (foundMarker == null) {
+      final fallback = fallbackNextEpisodeMarkerFor(
+        duration: widget.player.state.duration,
+        isEpisode: widget.metadata.kind == MediaKind.episode,
+        hasNextEpisode: widget.onNext != null,
+        isLive: widget.isLive,
+        markers: _markers,
+      );
+      if (fallback != null && _skipModeFor(fallback) != SkipMarkerMode.off && fallback.containsPosition(position)) {
+        foundMarker = fallback;
       }
     }
 
@@ -85,9 +127,11 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
 
     _startAutoSkipTimer(foundMarker);
 
-    // Auto-skip OFF: dismiss button after 7s if no interaction
-    // Auto-skip ON: button stays until controls hide
-    if (!_shouldAutoSkipForMarker(foundMarker)) {
+    // Auto-skip OFF: dismiss button after 7s if no interaction (except the
+    // heuristic end-of-episode Next Episode prompt, which stays visible through
+    // the closing credits like Infuse).
+    // Auto-skip ON: button stays until controls hide.
+    if (!_shouldAutoSkipForMarker(foundMarker) && foundMarker.id != fallbackNextEpisodeMarkerId) {
       _startSkipButtonDismissTimer();
     }
 
@@ -222,7 +266,10 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
     unawaited(_skipMarker(skipAutoPlayCountdown: skipAutoPlayCountdown));
   }
 
-  bool _shouldAutoSkipForMarker(MediaMarker marker) => _skipModeFor(marker) == SkipMarkerMode.auto;
+  bool _shouldAutoSkipForMarker(MediaMarker marker) {
+    if (marker.id == fallbackNextEpisodeMarkerId) return false;
+    return _skipModeFor(marker) == SkipMarkerMode.auto;
+  }
 
   bool _shouldShowAutoSkip() {
     if (_currentMarker == null) return false;

@@ -9,6 +9,7 @@ import '../../services/scrub_preview_source.dart';
 import '../../utils/desktop_window_padding.dart';
 import '../../utils/platform_detector.dart';
 import '../../i18n/strings.g.dart';
+import 'icons.dart';
 import 'player_chrome_controller.dart';
 import 'widgets/circular_control_button.dart';
 import 'widgets/content_strip.dart';
@@ -49,6 +50,8 @@ class MobileVideoControls extends StatefulWidget {
   final VoidCallback? onBack;
   final VoidCallback? onNext;
   final VoidCallback? onPrevious;
+  final VoidCallback? onSeekBackward;
+  final VoidCallback? onSeekForward;
 
   /// Whether the user can control playback (false in host-only mode for non-host).
   final bool canControl;
@@ -108,6 +111,8 @@ class MobileVideoControls extends StatefulWidget {
     this.onBack,
     this.onNext,
     this.onPrevious,
+    this.onSeekBackward,
+    this.onSeekForward,
     this.canControl = true,
     this.hasFirstFrame,
     this.thumbnailDataBuilder,
@@ -358,10 +363,15 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
           children: [
             if (!widget.isLive) ...[
               CircularControlButton(
-                semanticLabel: t.videoControls.previousButton,
-                icon: Symbols.skip_previous_rounded,
+                semanticLabel: t.videoControls.seekBackwardButton(seconds: widget.seekTimeSmall),
+                icon: getReplayIcon(widget.seekTimeSmall),
                 iconSize: 48,
-                onPressed: widget.onPrevious,
+                onPressed: widget.onSeekBackward != null
+                    ? () {
+                        widget.onSeekBackward!();
+                        widget.onStartAutoHide?.call();
+                      }
+                    : null,
               ),
               const SizedBox(width: 24),
             ],
@@ -381,10 +391,15 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
             if (!widget.isLive) ...[
               const SizedBox(width: 24),
               CircularControlButton(
-                semanticLabel: t.videoControls.nextButton,
-                icon: Symbols.skip_next_rounded,
+                semanticLabel: t.videoControls.seekForwardButton(seconds: widget.seekTimeSmall),
+                icon: getForwardIcon(widget.seekTimeSmall),
                 iconSize: 48,
-                onPressed: widget.onNext,
+                onPressed: widget.onSeekForward != null
+                    ? () {
+                        widget.onSeekForward!();
+                        widget.onStartAutoHide?.call();
+                      }
+                    : null,
               ),
             ],
           ],
