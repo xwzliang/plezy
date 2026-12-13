@@ -82,13 +82,17 @@ if [[ "$EXPLICIT_TARGET" == "false" ]]; then
 fi
 
 restore_lockfiles() {
-  git checkout -- \
+  local f
+  for f in \
     pubspec.lock \
     ios/Podfile.lock \
     macos/Podfile.lock \
     macos/Flutter/ephemeral/FlutterGeneratedPluginSwiftPackage/Package.resolved \
-    macos/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved \
-    2>/dev/null || true
+    macos/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved; do
+    if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then
+      git checkout -- "$f" 2>/dev/null || true
+    fi
+  done
 }
 
 build_and_install_macos() {
