@@ -2960,7 +2960,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
       );
     }
 
-    if (PlatformDetector.isDesktopOS() && !PlatformDetector.isTV() && !PlatformDetector.isMobile(context)) {
+    if (!PlatformDetector.isTV() && !PlatformDetector.isMobile(context)) {
       return InfuseEpisodeShelf(
         episodes: _episodes,
         client: client,
