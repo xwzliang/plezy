@@ -308,6 +308,11 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
             )
           : const MobileEdgeAdjustmentEvent.none(),
     );
+    _handleHorizontalSeekEvent(
+      _mobileHorizontalSeekAllowed && hit != null
+          ? _horizontalSeekTracker.pointerDown(event.pointer, hit.position, hit.size)
+          : const MobileHorizontalSeekEvent.none(),
+    );
   }
 
   /// Move, up and cancel are delivered to the hit-test path captured at
@@ -336,6 +341,13 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
       return;
     }
     _handleEdgeAdjustmentEvent(_edgeAdjustmentTracker.pointerMove(event.pointer, hit.position));
+    if (_edgeAdjustmentTracker.isActive) {
+      _cancelHorizontalSeekGesture();
+    } else if (_mobileHorizontalSeekAllowed) {
+      _handleHorizontalSeekEvent(_horizontalSeekTracker.pointerMove(event.pointer, hit.position));
+    } else {
+      _cancelHorizontalSeekGesture();
+    }
   }
 
   void _handleTouchPointerUp(PointerUpEvent event) {
@@ -343,7 +355,9 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
     if (!mounted || event.kind != PointerDeviceKind.touch) return;
     final isTwoFingerTap = _twoFingerTapTracker.pointerUp(event.pointer, event.position);
     final hit = _edgeAdjustmentSurfaceHit(event.position);
-    _handleEdgeAdjustmentEvent(_edgeAdjustmentTracker.pointerUp(event.pointer, hit?.position ?? event.localPosition));
+    final localPos = hit?.position ?? event.localPosition;
+    _handleEdgeAdjustmentEvent(_edgeAdjustmentTracker.pointerUp(event.pointer, localPos));
+    _handleHorizontalSeekEvent(_horizontalSeekTracker.pointerUp(event.pointer, localPos));
     if (_isTouchTapSuppressed || isTwoFingerTap) _suppressTouchTaps();
     // Toggle playback with the chrome left down (#1505), the moment the chord
     // resolves and in every player state. Deliberately no _toggleControls()/
@@ -366,6 +380,7 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
     if (!mounted || event.kind != PointerDeviceKind.touch) return;
     _twoFingerTapTracker.pointerCancel(event.pointer);
     _handleEdgeAdjustmentEvent(_edgeAdjustmentTracker.pointerCancel(event.pointer));
+    _handleHorizontalSeekEvent(_horizontalSeekTracker.pointerCancel(event.pointer));
     if (_twoFingerTapTracker.isChordActive) _suppressTouchTaps();
   }
 
@@ -375,6 +390,13 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
         !_isScreenLocked &&
         !_pipService.isPipActive.value &&
         !widget.chromeController.contentStripVisible;
+  }
+
+  bool get _mobileHorizontalSeekAllowed {
+    return _mobileTouchGesturesAllowed &&
+        widget.canControl &&
+        !widget.isLive &&
+        widget.player.state.duration > Duration.zero;
   }
 
   ({Offset position, Size size})? _edgeAdjustmentSurfaceHit(Offset globalPosition) {
@@ -627,6 +649,104 @@ extension _PlexVideoControlsPlaybackInputMethods on _PlexVideoControlsState {
 
   void _cancelEdgeAdjustmentGesture() {
     _handleEdgeAdjustmentEvent(_edgeAdjustmentTracker.cancel());
+    _cancelHorizontalSeekGesture();
+  }
+
+  void _cancelHorizontalSeekGesture() {
+    _handleHorizontalSeekEvent(_horizontalSeekTracker.cancel());
+  }
+
+  void _handleHorizontalSeekEvent(MobileHorizontalSeekEvent event) {
+    switch (event.type) {
+      case MobileHorizontalSeekEventType.none:
+      case MobileHorizontalSeekEventType.candidate:
+        return;
+      case MobileHorizontalSeekEventType.activated:
+        _startHorizontalSeek(event.delta);
+        return;
+      case MobileHorizontalSeekEventType.update:
+        if (_horizontalSeekWasActive) {
+          _updateHorizontalSeek(event.delta);
+        }
+        return;
+      case MobileHorizontalSeekEventType.ended:
+        if (_horizontalSeekWasActive) {
+          final target = _computeHorizontalSeekTarget(event.delta);
+          _updateHorizontalSeek(event.delta);
+          _finishHorizontalSeek(commitTarget: target, suppressTap: true);
+        } else {
+          _finishHorizontalSeek(commitTarget: null, suppressTap: false);
+        }
+        return;
+      case MobileHorizontalSeekEventType.cancelled:
+        _finishHorizontalSeek(commitTarget: null, suppressTap: event.wasActive || _horizontalSeekWasActive);
+        return;
+    }
+  }
+
+  void _startHorizontalSeek(Duration delta) {
+    final duration = widget.player.state.duration;
+    if (duration <= Duration.zero) return;
+    _suppressTouchTaps();
+    if (_isLongPressing) _handleLongPressCancel();
+    _horizontalSeekIndicatorHideTimer?.cancel();
+    _horizontalSeekIndicatorClearTimer?.cancel();
+    _horizontalSeekWasActive = true;
+    _horizontalSeekStartPosition = widget.player.state.position;
+    _horizontalSeekDuration = duration;
+    widget.chromeController.cancelAutoHide();
+    _updateHorizontalSeek(delta);
+  }
+
+  Duration _computeHorizontalSeekTarget(Duration delta) {
+    final start = _horizontalSeekStartPosition ?? widget.player.state.position;
+    return clampSeekPosition(widget.player, start + delta);
+  }
+
+  void _updateHorizontalSeek(Duration delta) {
+    final start = _horizontalSeekStartPosition;
+    if (start == null) return;
+    final target = _computeHorizontalSeekTarget(delta);
+    final actualDelta = target - start;
+    _horizontalSeekIndicator.value = (
+      visible: true,
+      target: target,
+      duration: _horizontalSeekDuration,
+      delta: actualDelta,
+    );
+  }
+
+  void _finishHorizontalSeek({required Duration? commitTarget, required bool suppressTap}) {
+    if (suppressTap) _suppressTouchTaps();
+    final wasActive = _horizontalSeekWasActive;
+    _horizontalSeekWasActive = false;
+    _horizontalSeekStartPosition = null;
+    if (commitTarget != null && wasActive) {
+      unawaited(_seekToPosition(commitTarget));
+    }
+    _restartHideTimerForCurrentPlaybackState();
+    _horizontalSeekIndicatorHideTimer?.cancel();
+    _horizontalSeekIndicatorClearTimer?.cancel();
+    if (_horizontalSeekIndicator.value.target == null) return;
+    _horizontalSeekIndicatorHideTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      final current = _horizontalSeekIndicator.value;
+      _horizontalSeekIndicator.value = (
+        visible: false,
+        target: current.target,
+        duration: current.duration,
+        delta: current.delta,
+      );
+      _horizontalSeekIndicatorClearTimer = Timer(const Duration(milliseconds: 220), () {
+        if (!mounted) return;
+        _horizontalSeekIndicator.value = (
+          visible: false,
+          target: null,
+          duration: Duration.zero,
+          delta: Duration.zero,
+        );
+      });
+    });
   }
 
   void _handleOuterTap() {

@@ -36,7 +36,7 @@ class MobileEdgeAdjustmentEvent {
 }
 
 double mobileEdgeAdjustmentZoneWidth(Size size) {
-  final preferredWidth = math.max(48.0, math.min(size.width * 0.14, 96.0));
+  final preferredWidth = math.max(48.0, size.width * 0.35);
   return math.min(preferredWidth, size.width / 2);
 }
 

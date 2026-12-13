@@ -5,16 +5,24 @@ import 'package:plezy/widgets/video_controls/helpers/mobile_edge_adjustment_trac
 void main() {
   const size = Size(1000, 600);
 
-  test('classifies narrow left and right edge zones', () {
+  test('classifies left and right side zones and leaves center clear', () {
     expect(
       mobileEdgeAdjustmentZoneForPosition(position: const Offset(40, 300), size: size),
       MobileEdgeAdjustmentSide.left,
     );
     expect(
+      mobileEdgeAdjustmentZoneForPosition(position: const Offset(250, 300), size: size),
+      MobileEdgeAdjustmentSide.left,
+    );
+    expect(
+      mobileEdgeAdjustmentZoneForPosition(position: const Offset(750, 300), size: size),
+      MobileEdgeAdjustmentSide.right,
+    );
+    expect(
       mobileEdgeAdjustmentZoneForPosition(position: const Offset(960, 300), size: size),
       MobileEdgeAdjustmentSide.right,
     );
-    expect(mobileEdgeAdjustmentZoneForPosition(position: const Offset(200, 300), size: size), isNull);
+    expect(mobileEdgeAdjustmentZoneForPosition(position: const Offset(500, 300), size: size), isNull);
   });
 
   test('respects top and bottom exclusion bands', () {

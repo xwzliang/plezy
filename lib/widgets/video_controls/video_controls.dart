@@ -73,10 +73,12 @@ import '../../focus/input_mode_tracker.dart';
 import 'models/track_controls_state.dart';
 import 'widgets/double_tap_feedback.dart';
 import 'helpers/mobile_edge_adjustment_tracker.dart';
+import 'helpers/mobile_horizontal_seek_tracker.dart';
 import 'helpers/render_geometry.dart';
 import 'helpers/two_finger_tap_tracker.dart';
 import 'widgets/linux_keep_alive.dart';
 import 'widgets/mobile_edge_adjustment_indicator.dart';
+import 'widgets/mobile_horizontal_seek_indicator.dart';
 import 'widgets/mobile_skip_zones.dart';
 import 'widgets/skip_marker_button.dart';
 import 'widgets/screen_lock_overlay.dart';
@@ -558,6 +560,7 @@ typedef PlaybackSourceChangeCallback =
 enum PlaybackSourceChangeOutcome { applied, unchanged, busy, unavailable, superseded, failed }
 
 typedef _EdgeAdjustmentIndicatorState = ({bool visible, MobileEdgeAdjustmentSide? side, double value});
+typedef _HorizontalSeekIndicatorState = ({bool visible, Duration? target, Duration duration, Duration delta});
 
 class PlexVideoControls extends StatefulWidget {
   final Player player;
@@ -835,6 +838,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
   Timer? _singleTapTimer;
   final TwoFingerTapTracker _twoFingerTapTracker = TwoFingerTapTracker();
   final MobileEdgeAdjustmentTracker _edgeAdjustmentTracker = MobileEdgeAdjustmentTracker();
+  final MobileHorizontalSeekTracker _horizontalSeekTracker = MobileHorizontalSeekTracker();
   final DeviceAdjustmentService _deviceAdjustmentService = DeviceAdjustmentService.instance;
   DateTime? _suppressTouchTapUntil;
   final ValueNotifier<_EdgeAdjustmentIndicatorState> _edgeAdjustmentIndicator = ValueNotifier((
@@ -842,6 +846,17 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     side: null,
     value: 0.0,
   ));
+  final ValueNotifier<_HorizontalSeekIndicatorState> _horizontalSeekIndicator = ValueNotifier((
+    visible: false,
+    target: null,
+    duration: Duration.zero,
+    delta: Duration.zero,
+  ));
+  Duration? _horizontalSeekStartPosition;
+  Duration _horizontalSeekDuration = Duration.zero;
+  bool _horizontalSeekWasActive = false;
+  Timer? _horizontalSeekIndicatorHideTimer;
+  Timer? _horizontalSeekIndicatorClearTimer;
   double? _edgeAdjustmentStartValue;
   bool _edgeAdjustmentWasActive = false;
   MobileEdgeAdjustmentSide? _edgeAdjustmentActiveSide;
@@ -1117,6 +1132,8 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     _accumulatedSkipSeconds.dispose();
     _edgeAdjustmentIndicatorHideTimer?.cancel();
     _edgeAdjustmentIndicatorClearTimer?.cancel();
+    _horizontalSeekIndicatorHideTimer?.cancel();
+    _horizontalSeekIndicatorClearTimer?.cancel();
     _edgeAdjustmentLifecycleListener?.dispose();
     _edgeAdjustmentLifecycleListener = null;
     _autoSkipTimer?.cancel();
@@ -1128,6 +1145,8 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
     _hiddenSeek.dispose();
     _edgeAdjustmentTracker.cancel();
     _edgeAdjustmentIndicator.dispose();
+    _horizontalSeekTracker.cancel();
+    _horizontalSeekIndicator.dispose();
     _pipService.isPipActive.removeListener(_onEdgeAdjustmentPipChanged);
     _deviceAdjustmentService.onResume = null;
     _deviceAdjustmentService.setRestoreSuppressed(false);
@@ -1475,6 +1494,31 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                   key: ValueKey(side),
                                   side: side,
                                   value: indicator.value,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  if (isMobile)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ValueListenableBuilder<_HorizontalSeekIndicatorState>(
+                          valueListenable: _horizontalSeekIndicator,
+                          builder: (context, indicator, _) {
+                            final target = indicator.target;
+                            if (target == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return AnimatedOpacity(
+                              opacity: indicator.visible ? 1.0 : 0.0,
+                              duration: const Duration(milliseconds: 160),
+                              child: RepaintBoundary(
+                                child: MobileHorizontalSeekIndicator(
+                                  targetPosition: target,
+                                  duration: indicator.duration,
+                                  delta: indicator.delta,
                                 ),
                               ),
                             );
