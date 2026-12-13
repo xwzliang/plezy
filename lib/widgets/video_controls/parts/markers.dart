@@ -5,8 +5,9 @@ part of '../video_controls.dart';
 const int fallbackNextEpisodeMarkerId = -999;
 
 /// Returns a synthetic end-of-episode credits marker covering the final stretch
-/// of an episode (last 5% clamped to 25–45 s) when no server or chapter credits
-/// marker exists and a next episode is available.
+/// of an episode (last 8% clamped to 30 s–3 min, matching Infuse's ~21:51 on a
+/// 23:45 episode) when no server or chapter credits marker exists and a next
+/// episode is available.
 MediaMarker? fallbackNextEpisodeMarkerFor({
   required Duration duration,
   required bool isEpisode,
@@ -20,7 +21,7 @@ MediaMarker? fallbackNextEpisodeMarkerFor({
   if (markers.any((m) => m.isCredits)) {
     return null;
   }
-  final leadMs = (duration.inMilliseconds * 0.05).round().clamp(25000, 45000);
+  final leadMs = (duration.inMilliseconds * 0.08).round().clamp(30000, 180000);
   return MediaMarker(
     id: fallbackNextEpisodeMarkerId,
     type: 'credits',

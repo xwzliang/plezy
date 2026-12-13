@@ -99,9 +99,9 @@ void main() {
   });
 
   group('fallbackNextEpisodeMarkerFor', () {
-    test('returns a credits marker covering the final 45s for a 22-minute episode without credits markers', () {
+    test('returns a credits marker covering the final 8% (21:51 on a 23:45 episode)', () {
       final marker = fallbackNextEpisodeMarkerFor(
-        duration: const Duration(minutes: 22),
+        duration: const Duration(minutes: 23, seconds: 45),
         isEpisode: true,
         hasNextEpisode: true,
         isLive: false,
@@ -110,10 +110,10 @@ void main() {
       expect(marker, isNotNull);
       expect(marker!.id, fallbackNextEpisodeMarkerId);
       expect(marker.isCredits, isTrue);
-      expect(marker.endTime, const Duration(minutes: 22));
-      expect(marker.startTime, const Duration(minutes: 21, seconds: 15));
-      expect(marker.containsPosition(const Duration(minutes: 21, seconds: 10)), isFalse);
-      expect(marker.containsPosition(const Duration(minutes: 21, seconds: 20)), isTrue);
+      expect(marker.endTime, const Duration(minutes: 23, seconds: 45));
+      expect(marker.startTime, const Duration(minutes: 21, seconds: 51));
+      expect(marker.containsPosition(const Duration(minutes: 21, seconds: 50)), isFalse);
+      expect(marker.containsPosition(const Duration(minutes: 21, seconds: 51)), isTrue);
     });
 
     test('returns null when a real credits marker already exists, or for movies / last episode / live', () {
