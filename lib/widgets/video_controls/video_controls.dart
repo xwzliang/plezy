@@ -232,7 +232,9 @@ bool shouldShowSkipMarkerButton({
   required bool hasPlayNextPrompt,
   required bool skipButtonDismissed,
   required bool controlsVisible,
+  bool requiresControlsVisible = false,
 }) {
+  if (requiresControlsVisible && !controlsVisible) return false;
   return hasFirstFrame && hasMarker && !hasPlayNextPrompt && (!skipButtonDismissed || controlsVisible);
 }
 

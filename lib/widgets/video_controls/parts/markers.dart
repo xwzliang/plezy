@@ -128,11 +128,10 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
 
     _startAutoSkipTimer(foundMarker);
 
-    // Auto-skip OFF: dismiss button after 7s if no interaction (except the
-    // heuristic end-of-episode Next Episode prompt, which stays visible through
-    // the closing credits like Infuse).
+    // Auto-skip OFF: dismiss button after 7s if no interaction (except Next
+    // Episode prompts, whose visibility follows the player controls chrome).
     // Auto-skip ON: button stays until controls hide.
-    if (!_shouldAutoSkipForMarker(foundMarker) && foundMarker.id != fallbackNextEpisodeMarkerId) {
+    if (!_shouldAutoSkipForMarker(foundMarker) && !_isNextEpisodeMarker(foundMarker)) {
       _startSkipButtonDismissTimer();
     }
 
@@ -277,12 +276,16 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
     return _shouldAutoSkipForMarker(_currentMarker!);
   }
 
+  bool _isNextEpisodeMarker(MediaMarker? marker) =>
+      marker != null && _runsToEnd(marker) && widget.onNext != null;
+
   bool get _isSkipMarkerButtonVisible => shouldShowSkipMarkerButton(
     hasFirstFrame: _hasRenderedFirstFrame,
     hasMarker: _currentMarker != null,
     hasPlayNextPrompt: widget.playNextFocusNode != null,
     skipButtonDismissed: _skipButtonDismissed,
     controlsVisible: _showControls,
+    requiresControlsVisible: _isNextEpisodeMarker(_currentMarker),
   );
 
   void _activateSkipMarker() {

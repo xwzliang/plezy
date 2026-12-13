@@ -169,5 +169,30 @@ void main() {
         isNull,
       );
     });
+
+    test('shouldShowSkipMarkerButton hides Next Episode when controls are hidden', () {
+      expect(
+        shouldShowSkipMarkerButton(
+          hasFirstFrame: true,
+          hasMarker: true,
+          hasPlayNextPrompt: false,
+          skipButtonDismissed: false,
+          controlsVisible: false,
+          requiresControlsVisible: true,
+        ),
+        isFalse,
+      );
+      expect(
+        shouldShowSkipMarkerButton(
+          hasFirstFrame: true,
+          hasMarker: true,
+          hasPlayNextPrompt: false,
+          skipButtonDismissed: false,
+          controlsVisible: true,
+          requiresControlsVisible: true,
+        ),
+        isTrue,
+      );
+    });
   });
 }
