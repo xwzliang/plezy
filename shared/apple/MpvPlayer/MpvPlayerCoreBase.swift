@@ -1210,6 +1210,42 @@ class MpvPlayerCoreBase: NSObject {
     // Pause on the last frame at EOF instead of unloading the file, so seeking
     // back after the video ends still works (matches Linux/Windows).
     checkError(mpv_set_option_string(mpv, "keep-open", "yes"))
+    // Fast, reliable seeking on Apple platforms:
+    // - hr-seek=no snaps interactive seeks to the nearest keyframe instead of
+    //   forcing VideoToolbox to decode and drop 100-250 frames per seek, which
+    //   causes seek stalls, blank AVSampleBufferDisplayLayer frames, and A/V
+    //   desync under vo=avfoundation.
+    // - hr-seek-framedrop=yes keeps A/V aligned if an explicit exact seek runs.
+    // - video-sync=audio locks video cadence to the audio clock for fast
+    //   post-seek A/V re-sync.
+    // - Generous forward & backward seekable demuxer cache keeps recent
+    //   forward/backward skips in RAM without round-tripping HTTP Range
+    //   requests to the media server.
+    checkError(mpv_set_option_string(mpv, "hr-seek", "no"))
+    checkError(mpv_set_option_string(mpv, "hr-seek-framedrop", "yes"))
+    checkError(mpv_set_option_string(mpv, "video-sync", "audio"))
+    checkError(mpv_set_option_string(mpv, "cache", "yes"))
+    checkError(mpv_set_option_string(mpv, "demuxer-seekable-cache", "yes"))
+    #if os(macOS)
+      checkError(mpv_set_option_string(mpv, "demuxer-max-bytes", "150MiB"))
+      checkError(mpv_set_option_string(mpv, "demuxer-max-back-bytes", "75MiB"))
+    #else
+      checkError(mpv_set_option_string(mpv, "demuxer-max-bytes", "96MiB"))
+      checkError(mpv_set_option_string(mpv, "demuxer-max-back-bytes", "48MiB"))
+    #endif
+  }
+
+  private func recoverDisplayLayerIfStalled() {
+    DispatchQueue.main.async { [weak self] in
+      guard let videoLayer = self?.videoLayer else { return }
+      var needsFlush = videoLayer.status == .failed
+      if #available(iOS 14.0, tvOS 14.0, macOS 11.0, *) {
+        needsFlush = needsFlush || videoLayer.requiresFlushToResumeDecoding
+      }
+      guard needsFlush else { return }
+      MpvLog.debug("[MpvPlayerCore] Flushing stalled display layer on playback restart")
+      videoLayer.flush()
+    }
   }
 
   private func isManagedRendererProperty(_ name: String) -> Bool {
@@ -1590,6 +1626,7 @@ class MpvPlayerCoreBase: NSObject {
       displayCriteriaHeld = false
       cacheLock.unlock()
       scheduleDisplayCriteriaUpdate()
+      recoverDisplayLayerIfStalled()
       var data: [String: Any]?
       if let position = readDoubleProperty("time-pos") {
         data = ["positionSeconds": position]
