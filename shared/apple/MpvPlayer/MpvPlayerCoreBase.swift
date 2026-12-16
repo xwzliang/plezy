@@ -362,6 +362,12 @@ class MpvPlayerCoreBase: NSObject {
   private var cachedHeight = 0.0
   private var currentPanscan = 0.0
   private var aspectOverrideActive = false
+  /// Baseline `(timebaseSec - hostClockSec)` captured on first display-layer
+  /// diagnostics inspection (accessed only on main thread). Comparing later
+  /// samples against this baseline reveals whether CoreMedia's host timebase
+  /// ever drifted relative to `CMClockGetHostTimeClock()` over a long session.
+  private var initialHostTimebaseOffsetSec: Double?
+  private var postSeekHealthWorkItem: DispatchWorkItem?
 
   override init() {
     super.init()
@@ -1129,6 +1135,11 @@ class MpvPlayerCoreBase: NSObject {
   /// `onDestroyed` runs on `queue` once mpv, its VO included, is gone.
   func disposeSharedState(destroySynchronously: Bool, onDestroyed: (() -> Void)? = nil) {
     cancelPendingRequests()
+    DispatchQueue.main.async { [weak self] in
+      self?.postSeekHealthWorkItem?.cancel()
+      self?.postSeekHealthWorkItem = nil
+      self?.initialHostTimebaseOffsetSec = nil
+    }
 
     cacheLock.lock()
     displayCriteriaHeld = true
@@ -1210,19 +1221,19 @@ class MpvPlayerCoreBase: NSObject {
     // Pause on the last frame at EOF instead of unloading the file, so seeking
     // back after the video ends still works (matches Linux/Windows).
     checkError(mpv_set_option_string(mpv, "keep-open", "yes"))
-    // Fast, reliable seeking on Apple platforms:
-    // - hr-seek=no snaps interactive seeks to the nearest keyframe instead of
-    //   forcing VideoToolbox to decode and drop 100-250 frames per seek, which
-    //   causes seek stalls, blank AVSampleBufferDisplayLayer frames, and A/V
-    //   desync under vo=avfoundation.
-    // - hr-seek-framedrop=yes keeps A/V aligned if an explicit exact seek runs.
-    // - video-sync=audio locks video cadence to the audio clock for fast
-    //   post-seek A/V re-sync.
+    // Reliable, fast seeking on Apple platforms:
+    // - hr-seek=default keeps exact frame + audio PTS alignment on absolute
+    //   seeks (avoiding long-GOP keyframe snaps and post-seek A/V skew), while
+    //   hr-seek-framedrop=yes lets mpv discard pre-target frames cleanly instead
+    //   of bursting them in fast-motion after restart.
+    // - initial-audio-sync=yes + video-sync=audio align audio and video before
+    //   restarting playback after every seek.
     // - Generous forward & backward seekable demuxer cache keeps recent
     //   forward/backward skips in RAM without round-tripping HTTP Range
     //   requests to the media server.
-    checkError(mpv_set_option_string(mpv, "hr-seek", "no"))
+    checkError(mpv_set_option_string(mpv, "hr-seek", "default"))
     checkError(mpv_set_option_string(mpv, "hr-seek-framedrop", "yes"))
+    checkError(mpv_set_option_string(mpv, "initial-audio-sync", "yes"))
     checkError(mpv_set_option_string(mpv, "video-sync", "audio"))
     checkError(mpv_set_option_string(mpv, "cache", "yes"))
     checkError(mpv_set_option_string(mpv, "demuxer-seekable-cache", "yes"))
@@ -1235,16 +1246,148 @@ class MpvPlayerCoreBase: NSObject {
     #endif
   }
 
+  /// Flushes the display layer via the modern `AVSampleBufferVideoRenderer` API
+  /// when available (matching `vo_avfoundation`), falling back to `flush()`.
+  func flushDisplayLayerRenderer(_ layer: AVSampleBufferDisplayLayer) {
+    if #available(iOS 17.0, tvOS 17.0, macOS 14.0, *) {
+      layer.sampleBufferRenderer.flush()
+    } else {
+      layer.flush()
+    }
+  }
+
+  /// Captures the live `AVSampleBufferDisplayLayer` + `CMTimebase` state on the
+  /// main thread for seek diagnostics and stall detection.
+  func displayLayerDiagnosticsSnapshot() -> [String: Any] {
+    dispatchPrecondition(condition: .onQueue(.main))
+    guard let videoLayer else { return ["present": false] }
+
+    let statusRaw: AVQueuedSampleBufferRenderingStatus
+    let requiresFlush: Bool
+    let ready: Bool
+    let errorDesc: String?
+    if #available(iOS 17.0, tvOS 17.0, macOS 14.0, *) {
+      let renderer = videoLayer.sampleBufferRenderer
+      statusRaw = renderer.status
+      requiresFlush = renderer.requiresFlushToResumeDecoding
+      ready = renderer.isReadyForMoreMediaData
+      errorDesc = renderer.error?.localizedDescription
+    } else {
+      statusRaw = videoLayer.status
+      if #available(iOS 14.0, tvOS 14.0, macOS 11.0, *) {
+        requiresFlush = videoLayer.requiresFlushToResumeDecoding
+      } else {
+        requiresFlush = false
+      }
+      ready = videoLayer.isReadyForMoreMediaData
+      errorDesc = videoLayer.error?.localizedDescription
+    }
+
+    let statusName: String
+    switch statusRaw {
+    case .rendering: statusName = "rendering"
+    case .failed: statusName = "failed"
+    case .unknown: statusName = "unknown"
+    @unknown default: statusName = "other(\(statusRaw.rawValue))"
+    }
+
+    var info: [String: Any] = [
+      "present": true,
+      "status": statusName,
+      "requiresFlush": requiresFlush,
+      "ready": ready,
+      "layerHidden": videoLayer.isHidden || (videoLayer.superlayer?.isHidden ?? false),
+    ]
+    if let errorDesc { info["error"] = errorDesc }
+
+    if let tb = videoLayer.controlTimebase {
+      let rate = CMTimebaseGetRate(tb)
+      let tbTime = CMTimeGetSeconds(CMTimebaseGetTime(tb))
+      let hostTime = CMTimeGetSeconds(CMClockGetTime(CMClockGetHostTimeClock()))
+      if rate.isFinite { info["timebaseRate"] = rate }
+      if tbTime.isFinite { info["timebaseSec"] = tbTime }
+      if hostTime.isFinite { info["hostClockSec"] = hostTime }
+      if tbTime.isFinite && hostTime.isFinite {
+        let offset = tbTime - hostTime
+        if initialHostTimebaseOffsetSec == nil {
+          initialHostTimebaseOffsetSec = offset
+        }
+        if let baseline = initialHostTimebaseOffsetSec {
+          info["timebaseDriftMs"] = (offset - baseline) * 1000.0
+        }
+      }
+    }
+    return info
+  }
+
+  func getDisplayLayerDiagnosticsAsync(completion: @escaping ([String: Any]) -> Void) {
+    DispatchQueue.main.async { [weak self] in
+      guard let self else {
+        completion(["present": false])
+        return
+      }
+      completion(self.displayLayerDiagnosticsSnapshot())
+    }
+  }
+
+  private func emitSeekDiagnosticLog(level: String, text: String) {
+    MpvLog.debug("[SeekDiag] \(text)")
+    postDelegateEvent(
+      name: "log-message",
+      data: ["prefix": "seek-diag", "level": level, "text": text]
+    )
+  }
+
   private func recoverDisplayLayerIfStalled() {
     DispatchQueue.main.async { [weak self] in
-      guard let videoLayer = self?.videoLayer else { return }
-      var needsFlush = videoLayer.status == .failed
-      if #available(iOS 14.0, tvOS 14.0, macOS 11.0, *) {
-        needsFlush = needsFlush || videoLayer.requiresFlushToResumeDecoding
+      guard let self, self.isLifecycleActive, let videoLayer = self.videoLayer else { return }
+      self.postSeekHealthWorkItem?.cancel()
+
+      let snapshot = self.displayLayerDiagnosticsSnapshot()
+      let status = snapshot["status"] as? String ?? "unknown"
+      let requiresFlush = snapshot["requiresFlush"] as? Bool ?? false
+      let ready = snapshot["ready"] as? Bool ?? true
+      let tbRate = snapshot["timebaseRate"] as? Double
+
+      if status == "failed" || requiresFlush {
+        self.emitSeekDiagnosticLog(
+          level: "warn",
+          text: "Flushing stalled display layer on playback-restart (\(snapshot))"
+        )
+        self.flushDisplayLayerRenderer(videoLayer)
       }
-      guard needsFlush else { return }
-      MpvLog.debug("[MpvPlayerCore] Flushing stalled display layer on playback restart")
-      videoLayer.flush()
+
+      // In host-clock mode, a zero timebase rate while actively playing freezes
+      // video presentation. Restoring rate to 1.0 never moves time backwards.
+      if !self.isPaused, let tb = videoLayer.controlTimebase, let tbRate, tbRate == 0.0 {
+        self.emitSeekDiagnosticLog(
+          level: "warn",
+          text: "Host controlTimebase rate was 0 while playing after playback-restart; restoring rate=1.0 (\(snapshot))"
+        )
+        CMTimebaseSetRate(tb, rate: 1.0)
+      }
+
+      // Secondary check ~600ms after playback-restart catches the macOS 27 case
+      // where the layer stays status=rendering, requiresFlush=no, ready=no
+      // (holding or dropping post-seek frames).
+      let workItem = DispatchWorkItem { [weak self] in
+        guard let self, self.isLifecycleActive, !self.isPaused, let layer = self.videoLayer else { return }
+        let later = self.displayLayerDiagnosticsSnapshot()
+        let laterStatus = later["status"] as? String ?? "unknown"
+        let laterRequiresFlush = later["requiresFlush"] as? Bool ?? false
+        let laterReady = later["ready"] as? Bool ?? true
+        let laterHidden = later["layerHidden"] as? Bool ?? false
+        if !laterHidden && (laterStatus == "failed" || laterRequiresFlush || !laterReady) {
+          self.emitSeekDiagnosticLog(
+            level: "warn",
+            text: "Post-restart display layer unhealthy at +600ms; flushing renderer (\(later))"
+          )
+          self.flushDisplayLayerRenderer(layer)
+        }
+      }
+      self.postSeekHealthWorkItem = workItem
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: workItem)
+      _ = ready
     }
   }
 
@@ -1594,38 +1737,43 @@ class MpvPlayerCoreBase: NSObject {
       // The first shown frame after a load or seek: the moment the presented
       // cadence is known (mpv decodes two frames before showing one).
       // `estimated-vf-fps` changes every frame, so it is read here instead
-      // of observed. Every other display-criteria input is read with it and
-      // taken as authoritative — unavailable means the stream lacks it. mpv
-      // delivers queued events before pending property changes and replaces
-      // an undelivered value with a later read, so the observer caches can
-      // hold the previous file's values or its teardown nils here; criteria
-      // built from that mix would start one mode switch and then another,
-      // or clear and re-set the mode already on the link. This snapshot
-      // releases `displayCriteriaHeld`, making it the file's first commit;
-      // scheduling it before the delegate dispatch keeps it ahead of the
-      // `playback-restart` Dart gates its mode-switch wait on.
-      let estimatedFps = readDoubleProperty("estimated-vf-fps") ?? 0
-      let containerFps = readDoubleProperty("container-fps") ?? 0
-      let deinterlaceActive = readFlagProperty("deinterlace-active") ?? false
-      let ivtcActive = readFlagProperty("ivtc-active") ?? false
-      let videoParams = readMapProperty("video-params") ?? [:]
-      let videoTrack = readMapProperty("current-tracks/video") ?? [:]
+      // of observed. On macOS/iOS (where display criteria matching is inactive),
+      // only run this synchronous snapshot on the first restart of a file while
+      // `displayCriteriaHeld` is true; skipping those 6 synchronous core locks
+      // on subsequent seeks avoids contending with mpv's post-seek frame dispatch.
       cacheLock.lock()
-      cachedEstimatedFps = estimatedFps
-      cachedContainerFps = containerFps
-      cachedDeinterlaceActive = deinterlaceActive
-      cachedIvtcActive = ivtcActive
-      cachedWidth = Double((videoParams["w"] as? Int64) ?? 0)
-      cachedHeight = Double((videoParams["h"] as? Int64) ?? 0)
-      cachedLastSigPeak = (videoParams["sig-peak"] as? Double) ?? 0
-      cachedVideoGamma = videoParams["gamma"] as? String
-      cachedVideoPrimaries = videoParams["primaries"] as? String
-      cachedVideoColorMatrix = videoParams["colormatrix"] as? String
-      cachedDoviProfile = (videoTrack["dolby-vision-profile"] as? Int64) ?? 0
-      cachedDoviLevel = (videoTrack["dolby-vision-level"] as? Int64) ?? 0
-      displayCriteriaHeld = false
+      let needsDisplaySnapshot: Bool
+      #if os(tvOS)
+        needsDisplaySnapshot = true
+      #else
+        needsDisplaySnapshot = displayCriteriaHeld
+      #endif
       cacheLock.unlock()
-      scheduleDisplayCriteriaUpdate()
+
+      if needsDisplaySnapshot {
+        let estimatedFps = readDoubleProperty("estimated-vf-fps") ?? 0
+        let containerFps = readDoubleProperty("container-fps") ?? 0
+        let deinterlaceActive = readFlagProperty("deinterlace-active") ?? false
+        let ivtcActive = readFlagProperty("ivtc-active") ?? false
+        let videoParams = readMapProperty("video-params") ?? [:]
+        let videoTrack = readMapProperty("current-tracks/video") ?? [:]
+        cacheLock.lock()
+        cachedEstimatedFps = estimatedFps
+        cachedContainerFps = containerFps
+        cachedDeinterlaceActive = deinterlaceActive
+        cachedIvtcActive = ivtcActive
+        cachedWidth = Double((videoParams["w"] as? Int64) ?? 0)
+        cachedHeight = Double((videoParams["h"] as? Int64) ?? 0)
+        cachedLastSigPeak = (videoParams["sig-peak"] as? Double) ?? 0
+        cachedVideoGamma = videoParams["gamma"] as? String
+        cachedVideoPrimaries = videoParams["primaries"] as? String
+        cachedVideoColorMatrix = videoParams["colormatrix"] as? String
+        cachedDoviProfile = (videoTrack["dolby-vision-profile"] as? Int64) ?? 0
+        cachedDoviLevel = (videoTrack["dolby-vision-level"] as? Int64) ?? 0
+        displayCriteriaHeld = false
+        cacheLock.unlock()
+        scheduleDisplayCriteriaUpdate()
+      }
       recoverDisplayLayerIfStalled()
       var data: [String: Any]?
       if let position = readDoubleProperty("time-pos") {

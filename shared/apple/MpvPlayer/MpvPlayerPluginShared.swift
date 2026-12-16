@@ -188,6 +188,16 @@ extension MpvPluginShared {
     result(nil)
   }
 
+  func handleGetDisplayLayerDiagnostics(result: @escaping FlutterResult) {
+    guard let core = coreBase else {
+      result(["present": false])
+      return
+    }
+    core.getDisplayLayerDiagnosticsAsync { snapshot in
+      result(snapshot)
+    }
+  }
+
   // MARK: - MpvPlayerDelegate
 
   func onPropertyChange(name: String, value: Any?, sourceId: Int64?) {

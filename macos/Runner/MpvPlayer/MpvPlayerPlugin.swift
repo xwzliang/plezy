@@ -106,6 +106,9 @@ class MpvPlayerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler, MpvPluginS
     case "setLogLevel":
       handleSetLogLevel(call: call, result: result)
 
+    case "getDisplayLayerDiagnostics":
+      handleGetDisplayLayerDiagnostics(result: result)
+
     // Display mode matching (DisplayModeService): refresh rate only, Match
     // Dynamic Range is Windows-only.
     case "isModeChanged":

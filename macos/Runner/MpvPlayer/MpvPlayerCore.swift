@@ -398,9 +398,16 @@ class MpvPlayerCore: MpvPlayerCoreBase {
   /// one needs a redraw.
   private func recoverDisplayLayerIfNeeded() {
     guard let videoLayer, containerLayer?.isHidden == false || isPipActive else { return }
-    guard videoLayer.status == .failed || videoLayer.requiresFlushToResumeDecoding else { return }
+    let needsFlush: Bool
+    if #available(macOS 14.0, *) {
+      let renderer = videoLayer.sampleBufferRenderer
+      needsFlush = renderer.status == .failed || renderer.requiresFlushToResumeDecoding
+    } else {
+      needsFlush = videoLayer.status == .failed || videoLayer.requiresFlushToResumeDecoding
+    }
+    guard needsFlush else { return }
     MpvLog.debug("[MpvPlayerCore] Flushing failed display layer")
-    videoLayer.flush()
+    flushDisplayLayerRenderer(videoLayer)
     if pausedState { forceDraw() }
   }
 

@@ -37,9 +37,31 @@ extension _VideoPlayerSeekingMethods on VideoPlayerScreenState {
     }
     if (!_isCurrentPlaybackGeneration(generation, currentPlayer) || !(isCurrent?.call() ?? true)) return;
     _nativeSeekDrain = Completer<void>();
+    final selectedVersion = _availableVersions.isNotEmpty && _effectiveSelectedMediaIndex < _availableVersions.length
+        ? _availableVersions[_effectiveSelectedMediaIndex]
+        : null;
+    _seekDiagnostics.setSessionContext(
+      title: _currentMetadata.displayTitle,
+      container: selectedVersion?.container,
+      videoCodec: selectedVersion?.videoCodec,
+      audioCodec: currentPlayer.state.track.audio?.codec,
+      resolution: selectedVersion?.videoResolution,
+    );
+    final seekDiagId = _seekDiagnostics.beginSeek(
+      player: currentPlayer,
+      fromPosition: currentPlayer.state.position,
+      targetPosition: target,
+      duration: currentPlayer.state.duration,
+      isFullscreen: FullscreenStateManager().isFullscreen,
+    );
+    Object? seekError;
     try {
       await currentPlayer.seek(target);
+    } catch (e) {
+      seekError = e;
+      rethrow;
     } finally {
+      _seekDiagnostics.onSeekDispatched(seekId: seekDiagId, player: currentPlayer, error: seekError);
       _nativeSeekDrain!.complete();
       _nativeSeekDrain = null;
     }

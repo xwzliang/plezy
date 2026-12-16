@@ -97,6 +97,8 @@ class MpvPlayerPlugin: NSObject, FlutterPlugin, FlutterStreamHandler, MpvPluginS
       handleUpdateFrame(result: result)
     case "setLogLevel":
       handleSetLogLevel(call: call, result: result)
+    case "getDisplayLayerDiagnostics":
+      handleGetDisplayLayerDiagnostics(result: result)
     case "getAudioRenderingMode":
       result(Self.audioRenderingMode())
     case "getAudioSpdifCodecs":

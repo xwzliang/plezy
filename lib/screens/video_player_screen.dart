@@ -72,6 +72,7 @@ import '../services/media_control_router.dart';
 import '../services/player_sync_offsets.dart';
 import '../services/preferred_audio_device.dart';
 import '../services/scoped_player_prefs.dart';
+import '../services/seek_diagnostics_logger.dart';
 import '../services/settings_service.dart';
 import '../services/sleep_timer_service.dart';
 import '../services/subtitle_preference.dart';
@@ -1058,6 +1059,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   int _userRateOperation = 0;
   Future<void> _userRateMutation = Future<void>.value();
   Completer<void>? _nativeSeekDrain;
+  final SeekDiagnosticsLogger _seekDiagnostics = SeekDiagnosticsLogger();
 
   late final CompanionRemoteBinding _companionRemote = CompanionRemoteBinding(
     player: () => player,
@@ -1923,9 +1925,18 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
         _audioFocusFuture = currentPlayer.requestAudioFocus();
         _audioFocusFuture!.ignore();
       }
-      await currentPlayer.setProperty('msg-level', debugLoggingEnabled ? 'all=debug,ffmpeg/video=warn' : 'all=error');
+      // On macOS, keep vo/avfoundation and ao/coreaudio at verbose level even in
+      // release builds (~2 pacing lines per 10s, zero playback overhead) so
+      // seek-diagnostics logs always capture display-layer drops, timebase
+      // anchors, and CoreAudio route/latency changes when a seek anomaly occurs.
+      await currentPlayer.setProperty(
+        'msg-level',
+        debugLoggingEnabled
+            ? 'all=debug,ffmpeg/video=warn'
+            : (Platform.isMacOS ? 'all=error,cplayer=v,vo/avfoundation=v,ao/coreaudio=v,ao/avfoundation=v' : 'all=error'),
+      );
       if (!Platform.isAndroid) {
-        await currentPlayer.setLogLevel(debugLoggingEnabled ? 'v' : 'warn');
+        await currentPlayer.setLogLevel(debugLoggingEnabled ? 'debug' : (Platform.isMacOS ? 'v' : 'warn'));
       }
       await currentPlayer.setProperty('hwdec', _getHwdecValue(enableHardwareDecoding));
 
@@ -2472,6 +2483,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     );
     _retireLaunchObserver();
     _playerInitializationGeneration++;
+    _seekDiagnostics.dispose();
     _frameRate.dispose();
     WidgetsBinding.instance.removeObserver(this);
     CarUxRestrictionsService.instance.listenable.removeListener(_handleCarRestrictionsChanged);

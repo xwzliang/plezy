@@ -948,6 +948,19 @@ class PlayerNative extends PlayerBase {
     return Map<String, dynamic>.from(result ?? const {});
   }
 
+  /// Live Apple `AVSampleBufferDisplayLayer` + `CMTimebase` diagnostics for
+  /// post-seek troubleshooting. Returns an empty map on non-Apple platforms.
+  Future<Map<String, dynamic>> getDisplayLayerDiagnostics() async {
+    if (_nativeCoreUnavailable || !(Platform.isMacOS || Platform.isIOS)) return const {};
+    if (!initialized) return const {};
+    try {
+      final result = await invoke<Map>('getDisplayLayerDiagnostics');
+      return Map<String, dynamic>.from(result ?? const {});
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// mpv commands that relocate the playhead while computing their own
   /// destination, so Dart never learns where it landed up front (#1819).
   static const _playheadRelocatingCommands = {'sub-seek'};

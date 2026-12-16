@@ -196,6 +196,7 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
           .where((log) => const {PlayerLogLevel.fatal, PlayerLogLevel.error, PlayerLogLevel.warn}.contains(log.level))
           .listen(_onPlayerLog),
     );
+    _playerStreamSubscriptions.add(currentPlayer.streams.log.listen(_seekDiagnostics.recordPlayerLog));
 
     if (Platform.isAndroid && useExoPlayer) {
       _playerStreamSubscriptions.add(currentPlayer.streams.backendSwitched.listen((_) => _onBackendSwitched()));
@@ -255,6 +256,7 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
     _playerStreamSubscriptions.add(
       currentPlayer.streams.playbackRestart.listen((_) async {
         if (!mounted || player != currentPlayer) return;
+        _seekDiagnostics.onPlaybackRestart();
         _lastLogError = null;
         _fatalHttpStatuses.clear();
         _resetLiveLadderOnPlaybackRestart();
