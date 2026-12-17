@@ -1214,6 +1214,13 @@ class MpvPlayerCoreBase: NSObject {
       checkError(mpv_set_option_string(mpv, "hwdec", "no"))
     #else
       checkError(mpv_set_option_string(mpv, "hwdec", "videotoolbox"))
+      // Restore mpv's upstream default of 4 hwdec threads (overriding mpv-build
+      // patch 0045's Apple default of 1). With hwdec-threads=1, FFmpeg skips
+      // FF_THREAD_FRAME's ff_thread_flush() on HEVC+VideoToolbox and leaks a
+      // stale pre-seek frame on backward in-cache seeks, causing hr-seek to
+      // accept the old PTS ("Invalid video timestamp"), skip audio forward by
+      // 10-20s, and desync playback until another seek runs.
+      checkError(mpv_set_option_string(mpv, "hwdec-threads", "4"))
     #endif
     checkError(mpv_set_option_string(mpv, "hwdec-codecs", "all"))
     checkError(mpv_set_option_string(mpv, "hwdec-software-fallback", "yes"))

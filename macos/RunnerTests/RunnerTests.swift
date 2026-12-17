@@ -598,6 +598,24 @@ final class MpvPlayerContractTests: XCTestCase {
     return propertyResult ?? .failure(failure)
   }
 
+  func testMpvVideoCoreUsesFourHwdecThreadsToAvoidSeekFlushLeak() throws {
+    let core = MpvPlayerCore()
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: false
+    )
+    XCTAssertTrue(core.initialize(in: window))
+    defer {
+      core.dispose()
+      RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+    }
+
+    let threads = try awaitGetProperty(core, name: "hwdec-threads").get()
+    XCTAssertEqual(threads, "4")
+  }
+
   private func awaitGetProperty(_ core: MpvPlayerCoreBase, name: String) -> Result<String?, Error> {
     let completion = expectation(description: "get \(name)")
     var propertyResult: Result<String?, Error>?
