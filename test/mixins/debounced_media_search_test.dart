@@ -25,6 +25,46 @@ class _SearchProbeState extends State<_SearchProbe> with DebouncedMediaSearch<_S
 }
 
 void main() {
+  testWidgets('an immediate refresh consumes the pending debounce', (tester) async {
+    final calls = <String>[];
+    await tester.pumpWidget(
+      _SearchProbe(
+        search: (query) async {
+          calls.add(query);
+          return [];
+        },
+      ),
+    );
+    final state = tester.state<_SearchProbeState>(find.byType(_SearchProbe));
+    state.searchController.text = 'movie';
+    await state.runSearch('movie');
+    await tester.pump(const Duration(seconds: 1));
+    expect(calls, ['movie']);
+  });
+
+  testWidgets('trailing spaces and submit reuse an in-flight request', (tester) async {
+    final calls = <String>[];
+    final pending = Completer<List<MediaItem>>();
+    await tester.pumpWidget(
+      _SearchProbe(
+        search: (query) {
+          calls.add(query);
+          return pending.future;
+        },
+      ),
+    );
+    final state = tester.state<_SearchProbeState>(find.byType(_SearchProbe));
+    state.searchController.text = 'movie';
+    await tester.pump(DebouncedMediaSearch.searchDebounceDuration);
+    state.searchController.text = 'movie ';
+    state.handleSearchSubmit();
+    await tester.pump(const Duration(seconds: 1));
+    pending.complete([]);
+    await tester.pump();
+    expect(calls, ['movie']);
+    expect(state.isSearching, isFalse);
+  });
+
   testWidgets('reverting to the shown query clears a spinner an earlier keystroke orphaned', (tester) async {
     final pending = <String, Completer<List<MediaItem>>>{};
     await tester.pumpWidget(

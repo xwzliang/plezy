@@ -330,7 +330,7 @@ class ExploreScreenState extends State<ExploreScreen>
         hintText: t.explore.searchHint(source: sources.activeSource?.displayName ?? ''),
         onNavigateLeft: _navigateToSidebar,
         onNavigateDown: _searchFieldDownTarget(),
-        onEditingComplete: handleSearchSubmit,
+        onSubmit: handleSearchSubmit,
       ),
     );
 
@@ -400,7 +400,7 @@ class ExploreScreenState extends State<ExploreScreen>
   /// otherwise the first shelf behind the (empty) query.
   VoidCallback? _searchFieldDownTarget() {
     if (searchIsActive) {
-      return searchResults.isNotEmpty && !isSearching ? firstResultFocusNode.requestFocus : null;
+      return hasSearchTarget ? firstResultFocusNode.requestFocus : null;
     }
     final first = _orderedHubKeys.firstOrNull;
     if (first == null) return null;
@@ -410,9 +410,7 @@ class ExploreScreenState extends State<ExploreScreen>
   Widget _buildSearchResults() {
     if (isSearching) return LoadingIndicatorBox.sliver;
     if (lastSearchFailed) {
-      return SliverFillRemaining(
-        child: StateMessageWidget(message: t.explore.searchFailed, icon: Symbols.error_rounded, iconSize: 80),
-      );
+      return buildSearchFailureSliver(onNavigateLeft: _navigateToSidebar);
     }
     // The debounce window right after the field goes from empty to typed: no
     // query has run yet, so there is nothing truthful to show.

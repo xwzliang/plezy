@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import '../exceptions/media_server_exceptions.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
+import '../exceptions/media_server_exceptions.dart';
+import '../i18n/strings.g.dart';
+import '../screens/libraries/state_messages.dart';
 import '../utils/app_logger.dart';
 import '../utils/scroll_utils.dart';
 
@@ -39,7 +42,7 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
 
   int _searchGeneration = 0;
   String? _inFlightQuery;
-  bool _showedClearButton = false;
+  bool _focusOnCompletion = false;
   String _lastObservedText = '';
 
   /// Names the focus nodes and log lines.
@@ -87,15 +90,14 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
     // re-run the identical query against the servers.
     final text = searchController.text;
     if (text == _lastObservedText) return;
+    final previousQuery = _lastObservedText.trim();
     _lastObservedText = text;
     final query = text.trim();
 
-    // The clear affordance tracks text emptiness; without this rebuild it
-    // only appeared when a search landed ~500ms later.
-    if (query.isNotEmpty != _showedClearButton) {
-      _showedClearButton = query.isNotEmpty;
-      setState(() {});
-    }
+    // Whitespace edits must not restart a pending or in-flight server request.
+    if (query == previousQuery) return;
+    _focusOnCompletion = false;
+    if (previousQuery.isEmpty && query.isNotEmpty) setState(() {});
 
     if (query.isEmpty) {
       _debounceTimer?.cancel();
@@ -143,6 +145,8 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
   /// Run [query] now, bypassing the debounce (submit, external refresh).
   Future<void> runSearch(String query) async {
     if (!mounted || query.isEmpty) return;
+    // Refresh and catalog switches can also run during the typing delay.
+    _debounceTimer?.cancel();
     if (_inFlightQuery != null) onSearchInvalidated();
     final generation = ++_searchGeneration;
     _inFlightQuery = query;
@@ -161,8 +165,17 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
         lastSearchedQuery = query;
       });
       onSearchCompleted(query, results);
+      if (_focusOnCompletion && results.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || generation != _searchGeneration || searchController.text.trim() != query) return;
+          if (ModalRoute.isCurrentOf(context) == false) return;
+          firstResultFocusNode.requestFocus();
+        });
+      }
+      _focusOnCompletion = false;
     } catch (e) {
       if (!mounted || generation != _searchGeneration) return;
+      _focusOnCompletion = false;
       if (e is MediaServerHttpException && e.isCancellation) {
         _inFlightQuery = null;
         setState(() => isSearching = false);
@@ -201,7 +214,24 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
     );
   }
 
-  /// OSK "Search" / hardware Enter on TV: jump to results, or force the
+  /// Retry occupies the same D-pad destination as the first result.
+  bool get hasSearchTarget => !isSearching && (lastSearchFailed || searchResults.isNotEmpty);
+
+  Widget buildSearchFailureSliver({VoidCallback? onNavigateLeft}) => SliverFillRemaining(
+    hasScrollBody: false,
+    child: StateMessageWidget(
+      message: t.explore.searchFailed,
+      icon: Symbols.error_rounded,
+      iconSize: 80,
+      actionLabel: t.common.retry,
+      onAction: handleSearchSubmit,
+      actionFocusNode: firstResultFocusNode,
+      onActionNavigateUp: searchFocusNode.requestFocus,
+      onActionNavigateLeft: onNavigateLeft,
+    ),
+  );
+
+  /// OSK "Search" / hardware Enter: jump to results, or force the
   /// pending search to run now.
   void handleSearchSubmit() {
     final query = searchController.text.trim();
@@ -213,10 +243,7 @@ mixin DebouncedMediaSearch<T extends StatefulWidget, R> on State<T> {
       scrollContextToCenter(firstResultFocusNode.context);
       return;
     }
-    if ((_debounceTimer?.isActive ?? false) || !isSearching) {
-      _debounceTimer?.cancel();
-      runSearch(query);
-    }
-    // else: the in-flight search already covers the current text.
+    _focusOnCompletion = true;
+    if (_inFlightQuery != query) unawaited(runSearch(query));
   }
 }

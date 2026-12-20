@@ -118,11 +118,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(t.explore.searchFailed), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'abcd');
-    await tester.pump(const Duration(milliseconds: 600));
+    await tester.tap(find.text(t.common.retry));
     await tester.pumpAndSettle();
-    expect(_state(tester).searchResults.single.title, 'result: abcd');
+    expect(source.queries, ['abc', 'abc']);
+    expect(_state(tester).searchResults.single.title, 'result: abc');
     expect(find.text(t.explore.searchFailed), findsNothing);
+  });
+
+  testWidgets('keyboard search runs immediately and only once', (tester) async {
+    final source = _FakeSearchSource();
+    await _pump(tester, source);
+    await tester.enterText(find.byType(TextField), 'movie');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(source.queries, ['movie']);
+    await tester.pump(const Duration(seconds: 1));
+    expect(source.queries, ['movie']);
+    expect(find.byTooltip(t.common.clear), findsOneWidget);
   });
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {

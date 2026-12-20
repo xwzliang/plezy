@@ -3,6 +3,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../focus/focusable_button.dart';
 import '../focus/focusable_text_field.dart';
+import '../i18n/strings.g.dart';
+import '../utils/platform_detector.dart';
 import 'app_icon.dart';
 import 'pill_input_decoration.dart';
 
@@ -23,7 +25,7 @@ class SearchInputField extends StatefulWidget {
   final TvTextInputController? tvTextInputController;
   final VoidCallback? onNavigateLeft;
   final VoidCallback? onNavigateDown;
-  final VoidCallback? onEditingComplete;
+  final VoidCallback onSubmit;
   final VoidCallback? onBack;
 
   const SearchInputField({
@@ -35,7 +37,7 @@ class SearchInputField extends StatefulWidget {
     this.tvTextInputController,
     this.onNavigateLeft,
     this.onNavigateDown,
-    this.onEditingComplete,
+    required this.onSubmit,
     this.onBack,
   });
 
@@ -59,11 +61,12 @@ class _SearchInputFieldState extends State<SearchInputField> {
 
   @override
   Widget build(BuildContext context) {
-    final hasText = widget.controller.text.isNotEmpty;
+    final hasText = widget.controller.text.trim().isNotEmpty;
+    final tv = PlatformDetector.isTV();
     return Padding(
       padding: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
       child: Stack(
-        alignment: Alignment.centerRight,
+        alignment: AlignmentDirectional.centerEnd,
         children: [
           FocusableTextField(
             controller: widget.controller,
@@ -73,7 +76,10 @@ class _SearchInputFieldState extends State<SearchInputField> {
             onNavigateLeft: widget.onNavigateLeft,
             onNavigateRight: hasText ? _clearFocusNode.requestFocus : null,
             onNavigateDown: widget.onNavigateDown,
-            onEditingComplete: widget.onEditingComplete,
+            // On phones let Flutter finish editing and dismiss the keyboard.
+            // TV handles completion itself to retain remote focus.
+            onEditingComplete: tv ? widget.onSubmit : null,
+            onSubmitted: tv ? null : (_) => widget.onSubmit(),
             onBack: widget.onBack,
             decoration: pillInputDecoration(
               context,
@@ -89,7 +95,11 @@ class _SearchInputFieldState extends State<SearchInputField> {
               onNavigateLeft: widget.focusNode.requestFocus,
               onNavigateDown: widget.onNavigateDown,
               autoScroll: false,
-              child: IconButton(icon: const AppIcon(Symbols.clear_rounded, fill: 1), onPressed: _clearSearch),
+              child: IconButton(
+                tooltip: t.common.clear,
+                icon: const AppIcon(Symbols.clear_rounded, fill: 1),
+                onPressed: _clearSearch,
+              ),
             ),
         ],
       ),

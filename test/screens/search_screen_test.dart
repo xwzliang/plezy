@@ -300,6 +300,15 @@ void main() {
     expect(find.text(t.explore.searchFailed), findsOneWidget);
     expect(find.text(t.errors.searchUnavailable), findsOneWidget);
     expect(find.text(t.messages.noResultsFound), findsNothing);
+
+    client.searchError = null;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(client.queries, ['movie', 'movie']);
+    expect(find.text('Movie 1'), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'SearchFirstResult');
   });
 
   testWidgets('editing cancels the stale server request before the next debounce', (tester) async {

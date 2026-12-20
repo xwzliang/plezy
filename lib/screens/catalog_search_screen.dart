@@ -7,7 +7,6 @@ import '../mixins/debounced_media_search.dart';
 import '../services/catalog/catalog_source.dart';
 import '../services/settings_service.dart';
 import '../utils/focus_utils.dart';
-import '../utils/platform_detector.dart';
 import '../widgets/focusable_media_card.dart';
 import '../widgets/focused_scroll_scaffold.dart';
 import '../widgets/loading_indicator_box.dart';
@@ -57,8 +56,8 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen>
             focusNode: searchFocusNode,
             debugLabel: searchDebugLabel,
             hintText: t.explore.searchHint(source: sourceName),
-            onNavigateDown: searchResults.isNotEmpty && !isSearching ? firstResultFocusNode.requestFocus : null,
-            onEditingComplete: PlatformDetector.isTV() ? handleSearchSubmit : null,
+            onNavigateDown: hasSearchTarget ? firstResultFocusNode.requestFocus : null,
+            onSubmit: handleSearchSubmit,
           ),
         ),
         if (isSearching)
@@ -72,9 +71,7 @@ class _CatalogSearchScreenState extends State<CatalogSearchScreen>
             ),
           )
         else if (lastSearchFailed)
-          SliverFillRemaining(
-            child: StateMessageWidget(message: t.explore.searchFailed, icon: Symbols.error_rounded, iconSize: 80),
-          )
+          buildSearchFailureSliver()
         else if (searchResults.isEmpty)
           SliverFillRemaining(
             child: StateMessageWidget(

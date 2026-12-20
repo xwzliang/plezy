@@ -22,7 +22,6 @@ import '../providers/multi_server_provider.dart';
 import '../services/data_aggregation_service.dart';
 import '../services/settings_service.dart';
 import '../utils/app_logger.dart';
-import '../utils/platform_detector.dart';
 import '../utils/snackbar_helper.dart';
 import '../utils/media_server_http_client.dart';
 import '../utils/search_relevance.dart';
@@ -52,7 +51,6 @@ class _SearchScreenState extends State<SearchScreen>
         FocusableTab,
         MountedSetStateMixin,
         DebouncedMediaSearch<SearchScreen, SearchHit> {
-  String? _focusResultsForQuery;
   final _tvTextInputController = TvTextInputController();
   AbortController? _activeSearchAbort;
   ({String query, SearchAggregationResult result})? _pendingSearchOutcome;
@@ -131,12 +129,11 @@ class _SearchScreenState extends State<SearchScreen>
     // start would filter nothing. Read before any await: the profile subtree
     // can be torn down mid-search.
     final hiddenLibraries = context.read<HiddenLibrariesProvider>();
-    await hiddenLibraries.ensureInitialized();
-    if (!mounted) return const [];
-
     final abort = AbortController();
     _activeSearchAbort = abort;
     try {
+      await hiddenLibraries.ensureInitialized();
+      abort.throwIfAborted();
       final result = await multiServerProvider.aggregationService.searchAcrossServers(
         query,
         hiddenLibraryKeys: hiddenLibraries.hiddenLibraryKeys,
@@ -168,7 +165,6 @@ class _SearchScreenState extends State<SearchScreen>
 
   @override
   void onSearchError(Object error) {
-    _focusResultsForQuery = null;
     _pendingSearchOutcome = null;
     _resetFilter();
     final message = error is _SearchUnavailableException
@@ -179,7 +175,6 @@ class _SearchScreenState extends State<SearchScreen>
 
   @override
   void onSearchCleared() {
-    _focusResultsForQuery = null;
     _pendingSearchOutcome = null;
     _resetFilter();
   }
@@ -213,24 +208,6 @@ class _SearchScreenState extends State<SearchScreen>
     if (matched != null && matched.failedServerIds.isNotEmpty) {
       showAppSnackBar(context, t.messages.searchPartialResults);
     }
-
-    if (_focusResultsForQuery == null || _focusResultsForQuery != query) return;
-    _focusResultsForQuery = null;
-    if (results.isEmpty) return;
-    if (searchController.text.trim() != query) return; // user kept editing
-    FocusUtils.requestFocusAfterBuild(this, firstResultFocusNode);
-  }
-
-  /// OSK "Search" / hardware Enter on TV additionally focuses the results
-  /// when the forced search lands.
-  @override
-  void handleSearchSubmit() {
-    final query = searchController.text.trim();
-    if (query.isEmpty) return;
-    if (searchResults.isEmpty || isSearching || query != lastSearchedQuery) {
-      _focusResultsForQuery = query;
-    }
-    super.handleSearchSubmit();
   }
 
   @override
@@ -280,8 +257,7 @@ class _SearchScreenState extends State<SearchScreen>
     _tvTextInputController.focusInputWithoutOpening();
 
     // Same path as the OSK Search key: jumps straight to already-matching
-    // results, or cancels the debounce and runs now; the screen override arms
-    // _focusResultsForQuery so results take focus when they land.
+    // results, or runs now and focuses results when they land.
     handleSearchSubmit();
   }
 
@@ -291,7 +267,6 @@ class _SearchScreenState extends State<SearchScreen>
     if (!mounted) return;
     appLogger.d('SearchScreen.fullRefresh() called - clearing search and reloading');
     // Clearing the field resets the search state through the text listener.
-    _focusResultsForQuery = null;
     searchController.clear();
   }
 
@@ -555,10 +530,10 @@ class _SearchScreenState extends State<SearchScreen>
                 hintText: t.search.hint,
                 tvTextInputController: _tvTextInputController,
                 onNavigateLeft: _navigateToSidebar,
-                onNavigateDown: searchResults.isNotEmpty && !isSearching
+                onNavigateDown: hasSearchTarget
                     ? (_showFilterChips ? _focusFilterChips : firstResultFocusNode.requestFocus)
                     : null,
-                onEditingComplete: PlatformDetector.isTV() ? handleSearchSubmit : null,
+                onSubmit: handleSearchSubmit,
                 onBack: () {
                   if (searchController.text.isNotEmpty) {
                     searchController.clear();
@@ -580,9 +555,7 @@ class _SearchScreenState extends State<SearchScreen>
                 ),
               )
             else if (lastSearchFailed)
-              SliverFillRemaining(
-                child: StateMessageWidget(message: t.explore.searchFailed, icon: Symbols.error_rounded, iconSize: 80),
-              )
+              buildSearchFailureSliver(onNavigateLeft: _navigateToSidebar)
             else if (searchResults.isEmpty)
               SliverFillRemaining(
                 child: StateMessageWidget(
