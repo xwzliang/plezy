@@ -19,6 +19,7 @@ import 'player_focus_disc.dart';
 /// with optional chapter markers overlaid at their respective positions.
 class TimelineSlider extends StatefulWidget {
   final Duration position;
+  final Color? activeColor;
   final Duration duration;
   final List<BufferRange> bufferRanges;
   final List<MediaChapter> chapters;
@@ -54,6 +55,7 @@ class TimelineSlider extends StatefulWidget {
   const TimelineSlider({
     super.key,
     required this.position,
+    this.activeColor,
     required this.duration,
     this.bufferRanges = const [],
     required this.chapters,
@@ -387,7 +389,7 @@ class _TimelineSliderState extends State<TimelineSlider> {
                       min: 0.0,
                       max: max,
                       onChanged: _noopSliderChanged,
-                      activeColor: InfuseStyle.accentOf(context),
+                      activeColor: widget.activeColor ?? InfuseStyle.accentOf(context),
                       inactiveColor: Colors.transparent,
                     ),
                   ),

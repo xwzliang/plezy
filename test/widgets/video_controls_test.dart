@@ -18,6 +18,8 @@ import 'package:plezy/services/playback_subtitle_resolver.dart';
 import 'package:plezy/providers/playback_state_provider.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/services/video_volume_controller.dart';
+import 'package:plezy/theme/infuse_style.dart';
+import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/widgets/video_controls/widgets/player_toast_indicator.dart';
 import 'package:plezy/widgets/video_controls/desktop_video_controls.dart';
 import 'package:plezy/widgets/video_controls/mobile_video_controls.dart';
@@ -1229,7 +1231,24 @@ void main() {
 
       expect(requests, 1);
       expect(player.commandLog.where((entry) => entry == 'play' || entry == 'pause'), isEmpty);
-    });
+      if (PlatformDetector.isMacDesktop) {
+        final dock = find.byType(InfuseGlass);
+        final play = find.bySemanticsLabel(t.videoControls.playButton).last;
+        final timeline = find.byType(TimelineSlider);
+        expect(tester.getSize(dock).width, 640);
+        expect(tester.getCenter(play).dx, closeTo(tester.getCenter(dock).dx, 1));
+        expect(tester.getCenter(play).dy, lessThan(tester.getCenter(timeline).dy));
+        expect(tester.widget<TimelineSlider>(timeline).activeColor, Colors.white);
+        expect(find.byIcon(Symbols.fast_forward_rounded), findsNothing);
+        tester.view.physicalSize = const Size(420, 320);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(dock).width, lessThan(420));
+        await tester.tap(play);
+        await tester.pump();
+        expect(requests, 2);
+      }
+    }, variant: TargetPlatformVariant.desktop());
 
     testWidgets('mobile button delegates and preserves chrome timer behavior', (tester) async {
       LocaleSettings.setLocaleSync(AppLocale.en);

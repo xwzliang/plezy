@@ -25,6 +25,7 @@ class VideoTimelineBar extends StatelessWidget {
   /// If true, timestamps are shown in a row beside the slider (desktop layout).
   /// If false, timestamps are shown in a row below the slider (mobile layout).
   final bool horizontalLayout;
+  final Color? activeColor;
 
   /// Optional FocusNode for D-pad/keyboard navigation.
   final FocusNode? focusNode;
@@ -37,7 +38,7 @@ class VideoTimelineBar extends StatelessWidget {
 
   final bool enabled;
 
-  /// Whether to show the estimated finish time next to the remaining timestamp (mobile).
+  /// Whether to show the estimated finish time next to the remaining timestamp.
   final bool showFinishTime;
 
   /// Optional callback that returns thumbnail image bytes for a given timestamp.
@@ -61,6 +62,7 @@ class VideoTimelineBar extends StatelessWidget {
     this.onScrubStart,
     this.onScrubEnd,
     this.horizontalLayout = true,
+    this.activeColor,
     this.focusNode,
     this.onKeyEvent,
     this.onFocusChange,
@@ -122,7 +124,7 @@ class VideoTimelineBar extends StatelessWidget {
         const SizedBox(width: 12),
         Expanded(child: _buildSlider(position, duration, bufferRanges)),
         const SizedBox(width: 12),
-        _buildTimestamp(remaining),
+        _buildRemainingTimestamp(remaining),
       ],
     );
   }
@@ -171,6 +173,7 @@ class VideoTimelineBar extends StatelessWidget {
 
   Widget _buildSlider(Duration position, Duration duration, List<BufferRange> bufferRanges) {
     return TimelineSlider(
+      activeColor: activeColor,
       position: position,
       duration: duration,
       bufferRanges: bufferRanges,

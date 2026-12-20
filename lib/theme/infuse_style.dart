@@ -105,21 +105,24 @@ class InfuseGlass extends StatelessWidget {
         color: fill,
         borderRadius: borderRadius,
         border: Border.all(color: border, width: borderWidth),
-        boxShadow: boxShadow,
       ),
       child: child,
     );
 
-    if (!enableBlur || blurSigma <= 0) {
-      return ClipRRect(borderRadius: borderRadius, child: decorated);
-    }
-
-    return ClipRRect(
+    final surface = ClipRRect(
       borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
-        child: decorated,
-      ),
+      child: !enableBlur || blurSigma <= 0
+          ? decorated
+          : BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+              child: decorated,
+            ),
+    );
+    // The blur must be clipped to the dock, but the shadow extends beyond it.
+    if (boxShadow == null) return surface;
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: borderRadius, boxShadow: boxShadow),
+      child: surface,
     );
   }
 }
