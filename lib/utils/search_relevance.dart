@@ -12,6 +12,7 @@ import '../media/search_hit.dart';
 const int defaultMediaSearchLimit = 100;
 
 final RegExp _searchSeparatorPattern = RegExp(r'[^\p{L}\p{N}\p{M}]+', unicode: true);
+final RegExp _nonAscii = RegExp(r'[^\x00-\x7f]');
 
 List<MediaItem> rankMediaSearchResults(List<MediaItem> items, String query, {int? limit}) =>
     _rankBySearchRelevance(items, query, _mediaScore, limit: limit);
@@ -101,7 +102,10 @@ double _personScore(MediaPerson person, _NormalizedSearchQuery query) => query.s
 /// equivalents and Unicode typography compare alike.
 String normalizeSearchText(String? value) {
   if (value == null) return '';
-  return nfkc(value).toLowerCase().replaceAll(_searchSeparatorPattern, ' ').trim();
+  // ASCII is already in NFKC. Avoid walking the Unicode normalization
+  // tables for every such field when searching a whole library.
+  final normalized = _nonAscii.hasMatch(value) ? nfkc(value) : value;
+  return normalized.toLowerCase().replaceAll(_searchSeparatorPattern, ' ').trim();
 }
 
 double _scoreNormalizedField(_NormalizedSearchQuery query, String candidate) {
