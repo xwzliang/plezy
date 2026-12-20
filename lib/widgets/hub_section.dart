@@ -19,6 +19,7 @@ import '../theme/mono_tokens.dart';
 import '../focus/locked_hub_controller.dart';
 import '../media/media_hub.dart';
 import '../media/media_item.dart';
+import '../media/media_item_types.dart';
 import '../mixins/mounted_set_state_mixin.dart';
 import '../screens/hub_detail_screen.dart';
 import '../utils/media_navigation_helper.dart';
@@ -621,8 +622,18 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     final svc = SettingsService.instanceOrNull;
                     if (svc == null) return const SizedBox.shrink();
                     final density = svc.read(SettingsService.libraryDensity);
-                    final EpisodePosterMode episodePosterMode =
+                    final EpisodePosterMode requestedMode =
                         widget.episodePosterModeOverride ?? svc.read(SettingsService.episodePosterMode);
+                    // A single episode among series should not turn an entire
+                    // Mac poster shelf into cropped landscape backdrops.
+                    final useSeriesPosters =
+                        macShelf &&
+                        !widget.isInContinueWatching &&
+                        widget.episodePosterModeOverride == null &&
+                        requestedMode == EpisodePosterMode.episodeThumbnail &&
+                        widget.hub.items.any((item) => item.isShow) &&
+                        widget.hub.items.any((item) => item.isEpisode);
+                    final episodePosterMode = useSeriesPosters ? EpisodePosterMode.seriesPoster : requestedMode;
 
                     final hasEpisodes = widget.hub.items.any((item) => item.usesWideAspectRatio(episodePosterMode));
                     final hasNonEpisodes = widget.hub.items.any((item) => !item.usesWideAspectRatio(episodePosterMode));

@@ -555,15 +555,22 @@ sealed class MediaItem with _$MediaItem {
   /// Secondary poster path to try when [posterThumb] returns an image URL that
   /// exists syntactically but the server cannot serve it.
   String? posterThumbFallback({EpisodePosterMode mode = EpisodePosterMode.seriesPoster, bool mixedHubContext = false}) {
+    final primary = posterThumb(mode: mode, mixedHubContext: mixedHubContext);
     final String? fallback;
     if (kind == MediaKind.track) {
       fallback = parentThumbPath;
     } else if (kind == MediaKind.episode && mode == EpisodePosterMode.seasonPoster) {
       fallback = grandparentThumbPath ?? thumbPath;
+    } else if (kind == MediaKind.episode && mode == EpisodePosterMode.episodeThumbnail) {
+      fallback = grandparentArtPath ?? artPath ?? grandparentThumbPath;
+    } else if (kind == MediaKind.movie || kind == MediaKind.show || kind == MediaKind.season) {
+      // Mixed rows prefer backdrops. A missing backdrop can still have a
+      // working poster, and an unavailable poster can have a backdrop.
+      fallback = primary == artPath ? thumbPath : artPath;
     } else {
       return null;
     }
-    return fallback != null && fallback != posterThumb(mode: mode, mixedHubContext: mixedHubContext) ? fallback : null;
+    return fallback != null && fallback.isNotEmpty && fallback != primary ? fallback : null;
   }
 
   /// True when the item should render in 16:9.

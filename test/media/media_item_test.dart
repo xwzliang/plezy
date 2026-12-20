@@ -717,6 +717,16 @@ void main() {
     });
   });
 
+  test('poster fallback recovers missing backdrops and episode stills without retrying the same path', () {
+    const mode = EpisodePosterMode.episodeThumbnail;
+    final show = testMediaItem(id: 'series', kind: MediaKind.show, thumbPath: '/poster', artPath: '/background');
+    expect(show.posterThumbFallback(mode: mode, mixedHubContext: true), '/poster');
+    expect(show.posterThumbFallback(mode: mode), '/background');
+    expect(show.copyWith(artPath: '/poster').posterThumbFallback(mode: mode), isNull);
+    final episode = testMediaItem(id: 'episode', kind: MediaKind.episode, grandparentArtPath: '/series');
+    expect(episode.posterThumbFallback(mode: mode), '/series');
+  });
+
   group('MediaItem.displayTitle', () {
     test('episode prefers grandparent (show) title', () {
       final ep = testMediaItem(

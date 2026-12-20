@@ -1185,26 +1185,56 @@ Widget _buildPosterImage(
       artworkDim: artworkDim,
     );
 
+    // Server metadata can lack both posters and backdrops. Give the title
+    // enough room to identify a film even if the short caption is truncated.
+    Widget titleCover(BuildContext context, String _, dynamic _) {
+      final palette = tokens(context);
+      return Container(
+        width: knownWidth,
+        height: knownHeight,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color.alphaBlend(palette.text.withValues(alpha: 0.12), palette.surface), palette.surface],
+          ),
+        ),
+        child: Text(
+          item.displayTitle,
+          maxLines: 4,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: palette.text, fontSize: 15, fontWeight: FontWeight.w600, height: 1.2),
+        ),
+      );
+    }
+
+    final missingCover =
+        PlatformDetector.isMacDesktop &&
+            (item.isMovie || item.isShow || item.isSeason) &&
+            knownWidth != null &&
+            knownHeight != null &&
+            knownWidth >= 88 &&
+            knownHeight >= 100
+        ? titleCover
+        : null;
+
     // Remember the dead primary URL so later builds go straight to the fallback.
     Widget Function(BuildContext, String, dynamic)? retryWithFallback() {
-      if (posterFallbackUrl == null || useRememberedFallback) return null;
+      if (posterFallbackUrl == null || useRememberedFallback) return missingCover;
       return (_, _, error) {
         // Only an attempted-and-failed load proves the primary artwork is dead.
         // An unresolvable URL just means there is no client right now (offline,
         // profile switch, reconnect); memoizing it would pin this item to
         // fallback artwork for the process lifetime.
         if (error is! UnresolvedImageUrl) _rememberFailedPosterUrl(primaryPosterUrl);
-        return buildImage(posterFallbackUrl);
+        return buildImage(posterFallbackUrl, errorWidget: missingCover);
       };
     }
 
-    // 16:9 thumbs have never retried with the fallback URL; only poster and
-    // square artwork do.
-    final image = buildImage(
-      posterUrl,
-      localFilePath: localPosterPath,
-      errorWidget: imageType == ImageType.thumb ? null : retryWithFallback(),
-    );
+    final image = buildImage(posterUrl, localFilePath: localPosterPath, errorWidget: retryWithFallback());
 
     if (shouldBlur) {
       return ClipRect(

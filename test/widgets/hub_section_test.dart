@@ -72,6 +72,29 @@ void main() {
     expect(find.byIcon(Symbols.play_circle_rounded), findsNothing);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
+  testWidgets('Mac series shelf keeps posters when a special is mixed in', (tester) async {
+    final items = [
+      testMediaItem(id: 'series', title: 'Series', kind: MediaKind.show),
+      testMediaItem(id: 'special', title: 'Special', kind: MediaKind.episode),
+    ];
+    await tester.pumpWidget(
+      _TestApp(
+        child: HubSection(
+          hub: MediaHub(id: 'recent', title: 'Latest', type: 'mixed', items: items, size: items.length),
+          focusMemory: HubFocusMemory(),
+          icon: Symbols.tv_rounded,
+        ),
+      ),
+    );
+    final cards = tester.widgetList<MediaCard>(find.byType(MediaCard));
+    expect(cards, hasLength(2));
+    expect(find.text('Series'), findsNWidgets(2), reason: 'missing poster shows a title cover above its caption');
+    for (final card in cards) {
+      expect(card.episodePosterModeOverride, EpisodePosterMode.seriesPoster);
+      expect(card.height, (card.width! - 6) * 1.5);
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('custom item callbacks own pointer actions', (tester) async {
     final item = testMediaItem(
       id: 'pointer_item',
