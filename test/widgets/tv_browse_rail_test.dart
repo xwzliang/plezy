@@ -733,8 +733,10 @@ void main() {
     final borderContainer = tester.widget<AnimatedContainer>(cardFinder);
     final border = (borderContainer.foregroundDecoration as BoxDecoration).border as Border;
     final cardSize = tester.getSize(cardFinder);
+    // The card also has an inner hover scale. Keyboard focus scales the
+    // whole glow target, including the card and its border.
     final focusScale = tester.widget<AnimatedScale>(
-      find.ancestor(of: cardFinder, matching: find.byType(AnimatedScale)).first,
+      find.ancestor(of: find.byType(CompositedTransformTarget), matching: find.byType(AnimatedScale)).first,
     );
 
     // The border stays in-card; the glow now renders in an overlay that follows
