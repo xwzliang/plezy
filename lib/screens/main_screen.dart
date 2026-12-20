@@ -1686,7 +1686,12 @@ class _MainScreenState extends State<MainScreen>
     final isOtherShortcut = !Platform.isMacOS && isControlPressed && !isMetaPressed;
 
     if (!isMacShortcut && !isOtherShortcut) return KeyEventResult.ignored;
-    if (_isOffline) return KeyEventResult.handled;
+    if (_isOffline) {
+      if (_getVisibleTabs(true).any((tab) => tab.id == NavigationTabId.downloads)) {
+        DownloadsScreen.openSearch(context);
+      }
+      return KeyEventResult.handled;
+    }
 
     _selectTab(NavigationTabId.search);
     if (_isSidebarFocused) _focusContent();

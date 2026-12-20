@@ -120,12 +120,14 @@ Future<void> playTracks(
   MediaItem? startTrack,
   required MusicPlayContext playContext,
   bool shuffle = false,
+  bool offline = false,
 }) async {
   await context.read<MusicPlaybackService>().playFromList(
     tracks: tracks,
     startTrack: startTrack,
     playContext: playContext,
     shuffle: shuffle,
+    offline: offline,
   );
   if (context.mounted) _autoOpenNowPlayingOnTv(context);
 }

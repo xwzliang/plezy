@@ -165,6 +165,7 @@ sudo moss pad plezy
 
 ### <img src="assets/readme_icons/downloads.svg" height="20" alt="" align="center" /> Downloads & Offline
 - Download movies, shows, and music for offline playback[^dl]
+- Search completed downloads by title, year, show and episode number (e.g. `S02E03`), album, or artist. Use Cmd+F or Ctrl+F while offline.
 - Background queue with pause / resume
 - Sync rules for automatic downloads, with per-show "Include Specials"
 - Offline browsing with watch state sync-back on reconnect

@@ -35,11 +35,16 @@ import '../main_screen.dart';
 import '../libraries/state_messages.dart';
 import '../libraries/content_state_builder.dart';
 import 'downloads_options.dart';
+import 'downloads_search_screen.dart';
 import '../../i18n/strings.g.dart';
 import 'sync_rules_screen.dart';
 
 class DownloadsScreen extends StatefulWidget {
   const DownloadsScreen({super.key});
+
+  static void openSearch(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DownloadsSearchScreen()));
+  }
 
   @override
   State<DownloadsScreen> createState() => DownloadsScreenState();
@@ -206,6 +211,12 @@ class DownloadsScreenState extends State<DownloadsScreen>
                         debugLabel: 'downloads_sync_rules',
                         onPressed: () =>
                             Navigator.push(context, MaterialPageRoute(builder: (_) => const SyncRulesScreen())),
+                      ),
+                      FocusableAction(
+                        icon: Symbols.search_rounded,
+                        tooltip: t.explore.searchHint(source: t.downloads.title),
+                        debugLabel: 'downloads_search',
+                        onPressed: () => DownloadsScreen.openSearch(context),
                       ),
                       // Mobile mirrors the library browse options action; desktop
                       // and TV expose the same options as per-tab chips instead.

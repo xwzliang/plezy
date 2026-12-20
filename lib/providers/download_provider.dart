@@ -770,6 +770,16 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
 
   Map<String, MediaItem> get metadata => _metadataStore.resolvedItems;
 
+  /// Search only playable files belonging to this profile. The metadata map
+  /// also contains parents, unfinished downloads and other profiles' items.
+  List<MediaItem> get searchableDownloads => [
+    for (final entry in _metadata.entries)
+      if (_ownsDownloadKey(entry.key) &&
+          _downloads[entry.key]?.status == DownloadStatus.completed &&
+          (entry.value.isMovie || entry.value.isEpisode || entry.value.kind == MediaKind.track))
+        _metadataStore.applyWatchState(entry.value),
+  ];
+
   /// Get unique TV shows that have downloaded episodes
   /// Returns stored show metadata, or synthesizes from episode metadata as fallback
   List<MediaItem> get downloadedShows => _downloadedContainers(

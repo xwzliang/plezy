@@ -10,6 +10,7 @@ import 'package:plezy/connection/connection.dart';
 import 'package:plezy/connection/connection_registry.dart';
 import 'package:plezy/database/app_database.dart';
 import 'package:plezy/focus/input_mode_tracker.dart';
+import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -22,6 +23,7 @@ import 'package:plezy/services/download_manager_service.dart';
 import 'package:plezy/services/download_storage_service.dart';
 import 'package:plezy/services/jellyfin_api_cache.dart';
 import 'package:plezy/services/multi_server_manager.dart';
+import 'package:plezy/services/playback_launch_observer.dart';
 import 'package:plezy/services/plex_api_cache.dart';
 import 'package:plezy/services/settings_service.dart';
 import 'package:plezy/services/music/music_playback_service.dart';
@@ -40,6 +42,27 @@ class _FakeConnectionRegistry extends ConnectionRegistry {
 
   @override
   Stream<List<Connection>> watchConnections() => Stream.value(const []);
+}
+
+class _SearchPlayback extends StubMusicPlaybackService {
+  List<MediaItem> played = [];
+  MediaItem? start;
+  bool local = false;
+
+  @override
+  Future<void> playFromList({
+    required List<MediaItem> tracks,
+    MediaItem? startTrack,
+    required MusicPlayContext playContext,
+    bool shuffle = false,
+    Duration? initialPosition,
+    bool offline = false,
+    PlaybackLaunchObserver? launchObserver,
+  }) async {
+    played = tracks;
+    start = startTrack;
+    local = offline;
+  }
 }
 
 void main() {
@@ -138,6 +161,98 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.text('Sync rules'), findsOneWidget);
+  });
+
+  testWidgets('Downloads search only shows completed, owned files and updates on removal', (tester) async {
+    final movies = List.generate(3, _downloadedMovie);
+    downloadProvider.debugSeedState(
+      downloads: {
+        for (final (index, movie) in movies.indexed)
+          movie.globalKey: DownloadProgress(
+            globalKey: movie.globalKey,
+            status: index == 1 ? DownloadStatus.paused : DownloadStatus.completed,
+          ),
+      },
+      metadata: {for (final movie in movies) movie.globalKey: movie},
+      ownedDownloadKeys: {movies.first.globalKey, movies[1].globalKey},
+    );
+    await _pumpScreen(tester, db, downloadProvider, multiServerProvider, screenKey: GlobalKey<DownloadsScreenState>());
+    await tester.tap(find.byTooltip(t.explore.searchHint(source: t.downloads.title)));
+    await tester.pumpAndSettle();
+    expect(find.text(t.search.searchYourMedia), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'movie');
+    await tester.pump();
+    final card = tester.widget<FocusableMediaCard>(find.byType(FocusableMediaCard));
+    expect(card.isOffline, isTrue);
+    expect(card.item, movies.first);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(card.focusNode!.hasFocus, isTrue);
+    await tester.runAsync(() => downloadProvider.cancelDownload(movies.first.globalKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(FocusableMediaCard), findsNothing);
+    expect(find.text(t.downloads.noDownloads), findsOneWidget);
+  });
+
+  testWidgets('selecting a track queues only matching music in offline mode', (tester) async {
+    final items = [
+      _downloadedMovie(0),
+      for (final id in ['a', 'b', 'c'])
+        testMediaItem(
+          id: id,
+          kind: MediaKind.track,
+          title: 'Track $id',
+          serverId: 'srv',
+          parentId: 'album',
+          parentTitle: id == 'c' ? 'Other' : 'Downloaded Album',
+        ),
+    ];
+    downloadProvider.debugSeedState(
+      downloads: {
+        for (final item in items)
+          item.globalKey: DownloadProgress(globalKey: item.globalKey, status: DownloadStatus.completed),
+      },
+      metadata: {for (final item in items) item.globalKey: item},
+    );
+    final playback = _SearchPlayback();
+    await _pumpScreen(
+      tester,
+      db,
+      downloadProvider,
+      multiServerProvider,
+      screenKey: GlobalKey<DownloadsScreenState>(),
+      playback: playback,
+    );
+    await tester.tap(find.byTooltip(t.explore.searchHint(source: t.downloads.title)));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'downloaded');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Track b'));
+    await tester.pumpAndSettle();
+    expect(playback.played.map((track) => track.id), ['a', 'b']);
+    expect(playback.start?.id, 'b');
+    expect(playback.local, isTrue);
+  });
+
+  testWidgets('search supports the D-pad, no matches and clearing the field', (tester) async {
+    _seedDownloadedMovies(downloadProvider, 2);
+    final screenKey = GlobalKey<DownloadsScreenState>();
+    await _pumpScreen(tester, db, downloadProvider, multiServerProvider, screenKey: screenKey);
+    final state = screenKey.currentState!;
+    state.tabController.index = 3;
+    state.getTabChipFocusNode(3).requestFocus();
+    await tester.pumpAndSettle();
+    for (final key in [LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.enter]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(find.byType(TextField), 'missing');
+    await tester.pumpAndSettle();
+    expect(find.text(t.messages.noResultsFound), findsOneWidget);
+    await tester.tap(find.byTooltip(t.common.clear));
+    await tester.pumpAndSettle();
+    expect(find.text(t.search.searchYourMedia), findsOneWidget);
+    expect(FocusManager.instance.primaryFocus?.debugLabel, 'DownloadsSearchInput');
   });
 
   testWidgets('grid view renders downloaded offline cards in a bounded sliver grid', (tester) async {
@@ -341,6 +456,7 @@ Future<void> _pumpScreen(
   MultiServerProvider multiServerProvider, {
   required GlobalKey<DownloadsScreenState> screenKey,
   VoidCallback? onSidebar,
+  MusicPlaybackService? playback,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(1200, 800);
@@ -356,7 +472,7 @@ Future<void> _pumpScreen(
           Provider<ConnectionRegistry>.value(value: _FakeConnectionRegistry(db)),
           ChangeNotifierProvider<DownloadProvider>.value(value: downloadProvider),
           ChangeNotifierProvider<MultiServerProvider>.value(value: multiServerProvider),
-          ChangeNotifierProvider<MusicPlaybackService>(create: (_) => StubMusicPlaybackService()),
+          ChangeNotifierProvider<MusicPlaybackService>(create: (_) => playback ?? StubMusicPlaybackService()),
         ],
         child: MaterialApp(
           theme: monoTheme(MonoPalette.dark).copyWith(platform: TargetPlatform.macOS),
