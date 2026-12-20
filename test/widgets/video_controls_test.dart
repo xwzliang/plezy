@@ -1236,6 +1236,11 @@ void main() {
         final play = find.bySemanticsLabel(t.videoControls.playButton).last;
         final timeline = find.byType(TimelineSlider);
         expect(tester.getSize(dock).width, 640);
+        expect(tester.getSize(dock).height, lessThan(96));
+        expect(
+          tester.getBottomLeft(find.byType(DesktopVideoControls)).dy - tester.getBottomLeft(dock).dy,
+          greaterThanOrEqualTo(100),
+        );
         expect(tester.getCenter(play).dx, closeTo(tester.getCenter(dock).dx, 1));
         expect(tester.getCenter(play).dy, lessThan(tester.getCenter(timeline).dy));
         expect(tester.widget<TimelineSlider>(timeline).activeColor, Colors.white);

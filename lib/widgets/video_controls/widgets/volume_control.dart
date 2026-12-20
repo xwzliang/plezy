@@ -21,6 +21,7 @@ import 'player_focus_disc.dart';
 /// where left/right arrows adjust volume instead of navigating.
 class VolumeControl extends StatefulWidget {
   final VideoVolumeController volumeController;
+  final Color? activeColor;
 
   /// Optional FocusNode for D-pad/keyboard navigation.
   final FocusNode? focusNode;
@@ -37,6 +38,7 @@ class VolumeControl extends StatefulWidget {
   const VolumeControl({
     super.key,
     required this.volumeController,
+    this.activeColor,
     this.focusNode,
     this.onKeyEvent,
     this.onFocusChange,
@@ -219,7 +221,7 @@ class _VolumeControlState extends State<VolumeControl> {
                 label: '${volume.round()}%',
                 onChanged: widget.volumeController.preview,
                 onChangeEnd: widget.volumeController.commit,
-                activeColor: InfuseStyle.accentOf(context),
+                activeColor: widget.activeColor ?? InfuseStyle.accentOf(context),
                 inactiveColor: Colors.white.withValues(alpha: 0.28),
               ),
             ),

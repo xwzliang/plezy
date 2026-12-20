@@ -881,6 +881,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
       ],
     ];
     final volume = VolumeControl(
+      activeColor: macDock ? Colors.white : null,
       volumeController: widget.volumeController,
       focusNode: _volumeFocusNode,
       onKeyEvent: _handleVolumeKeyEvent,
@@ -974,7 +975,9 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
 
     if (macDock) {
       // Keep clicks outside the dock available to the underlying video.
-      final bottom = (MediaQuery.sizeOf(context).height * 0.12 - 24).clamp(12.0, 104.0);
+      // Leave the lower subtitle lines visible on a 16:9 video. Let the
+      // dock approach the edge again in a short, windowed player.
+      final bottom = (MediaQuery.sizeOf(context).height * 0.18 - 36).clamp(12.0, 160.0);
       return Padding(
         padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
         child: Center(
@@ -987,7 +990,13 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
                 fillColor: const Color(0xBF141414),
                 blurSigma: 14,
                 boxShadow: InfuseStyle.floatingShadow(blur: 20, offsetY: 6),
-                child: Column(mainAxisSize: MainAxisSize.min, children: [buttons, ...timeline]),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    buttons,
+                    ConstrainedBox(constraints: const BoxConstraints(maxHeight: 32), child: timeline.single),
+                  ],
+                ),
               ),
             ),
           ),
