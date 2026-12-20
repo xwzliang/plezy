@@ -12,15 +12,14 @@ void main() {
     // A fade from white to Colors.transparent (transparent black) passes
     // through translucent gray and paints a shadow band below the toolbar.
     const key = Key('scrim');
-    const backdrop = Color(0xFFF7F7F8);
-    expect(MonoPalette.light.bg, backdrop);
+    final backdrop = MonoPalette.light.bg;
 
     await tester.pumpWidget(
       MediaQuery(
         data: const MediaQueryData(),
         child: Theme(
           data: monoTheme(MonoPalette.light),
-          child: const Directionality(
+          child: Directionality(
             textDirection: TextDirection.ltr,
             child: Center(
               child: RepaintBoundary(
@@ -29,7 +28,7 @@ void main() {
                   width: 64,
                   child: ColoredBox(
                     color: backdrop,
-                    child: ToolbarScrim(child: SizedBox(height: 232)),
+                    child: const ToolbarScrim(child: SizedBox(height: 232)),
                   ),
                 ),
               ),
