@@ -5094,25 +5094,4 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     // For movies or episodes - NO TEXT, just icon
     return '';
   }
-
-  IconData _getPlayButtonIcon(MediaItem metadata) {
-    // For TV shows
-    if (metadata.isShow) {
-      final episode = _showPlayEpisode();
-      if (episode != null) {
-        final fresh = _fresh(episode);
-        // Check if episode has been partially watched
-        if (fresh.viewOffsetMs != null && fresh.viewOffsetMs! > 0) {
-          return Symbols.resume_rounded; // Resume icon
-        }
-      }
-    } else {
-      // For movies or episodes
-      if (metadata.viewOffsetMs != null && metadata.viewOffsetMs! > 0) {
-        return Symbols.resume_rounded; // Resume icon
-      }
-    }
-
-    return Symbols.play_arrow_rounded; // Default play icon
-  }
 }

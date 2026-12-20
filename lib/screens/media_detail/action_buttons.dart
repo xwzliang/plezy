@@ -17,17 +17,30 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
   Widget _buildActionButtons(MediaItem metadata) {
     // Tie asynchronous playback prompts to the actionable subtree, not the
     // route's State: a deleted first-route detail intentionally stays mounted.
-    return Builder(builder: (context) => _buildAvailableActionButtons(context, metadata));
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildAvailableActionButtons(context, metadata, constraints.maxWidth),
+    );
   }
 
-  Widget _buildAvailableActionButtons(BuildContext context, MediaItem metadata) {
+  Widget _buildAvailableActionButtons(BuildContext context, MediaItem metadata, double maxWidth) {
     final isTv = PlatformDetector.isTV();
     final tvScale = TvLayoutConstants.scaleOf(context);
     final actionSize = isTv ? _tvDetailActionSize * tvScale : 48.0;
     final playButtonLabel = _getPlayButtonLabel(metadata);
-    final playIcon = _getPlayButtonIcon(metadata);
-    final playActionLabel = playIcon == Symbols.resume_rounded ? t.common.resume : t.common.play;
-    final playSemanticsLabel = playButtonLabel.isEmpty ? playActionLabel : '$playActionLabel $playButtonLabel';
+    final episode = metadata.isShow ? _showPlayEpisode() : null;
+    final target = metadata.isShow ? (episode == null ? null : _fresh(episode)) : metadata;
+    final offset = target?.viewOffsetMs ?? 0;
+    final playIcon = offset > 0 ? Symbols.resume_rounded : Symbols.play_arrow_rounded;
+    final playActionLabel = offset > 0 ? t.common.resume : t.common.play;
+    final mac = PlatformDetector.isMacDesktop;
+    final playSemanticsLabel = [
+      playActionLabel,
+      if (playButtonLabel.isNotEmpty) playButtonLabel,
+      if (mac && offset > 0) formatDurationTimestamp(Duration(milliseconds: offset)),
+    ].join(' ');
+    // Leave enough room for the version selector and overflow menu even
+    // when the window is narrow. Keep the icon-only fallback below that.
+    final macWidth = mac && maxWidth >= 280 ? math.min(260.0, maxWidth - 104) : null;
     final playIconSize = isTv ? 22 * tvScale : 20.0;
     final playTextStyle = TextStyle(fontSize: isTv ? 17 * tvScale : 16, fontWeight: .w700);
     final playButtonIcon = AppIcon(playIcon, fill: 1, size: playIconSize);
@@ -144,8 +157,8 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
           return FilledButton.styleFrom(
             padding: padding,
             shape: shape,
-            backgroundColor: infuseAccent,
-            foregroundColor: infuseOnAccent,
+            backgroundColor: mac ? Colors.white : infuseAccent,
+            foregroundColor: mac ? Colors.black : infuseOnAccent,
           );
         }
         return IconButton.styleFrom(
@@ -181,6 +194,27 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
     final gap = isTv ? 8.0 * tvScale : 12.0;
 
     Widget playButton(FocusableActionBuildState state) {
+      var style = actionButtonStyle(
+        showFocus: state.showFocus,
+        padding: .symmetric(horizontal: isTv ? 17 * tvScale : 16, vertical: isTv ? 9 * tvScale : 0),
+        shape: playShape,
+      );
+      if (macWidth != null && !isKeyboardMode && target != null && target.hasActiveProgress) {
+        final progress = offset / target.durationMs!;
+        style = style.copyWith(
+          backgroundBuilder: (context, states, child) => Ink(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: const [Colors.white, Color(0xFFBCBCBC)],
+                stops: [progress, progress],
+              ),
+            ),
+            child: child,
+          ),
+        );
+      }
       return Semantics(
         label: playSemanticsLabel,
         button: true,
@@ -188,14 +222,23 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
         excludeSemantics: true,
         child: SizedBox(
           height: actionSize,
+          width: macWidth,
           child: FilledButton(
             onPressed: onPlayPressed,
-            style: actionButtonStyle(
-              showFocus: state.showFocus,
-              padding: .symmetric(horizontal: isTv ? 17 * tvScale : 16, vertical: isTv ? 9 * tvScale : 0),
-              shape: playShape,
-            ),
-            child: playButtonLabel.isNotEmpty
+            style: style,
+            child: macWidth != null
+                ? FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 22),
+                        const SizedBox(width: 6),
+                        Text(playSemanticsLabel, style: playTextStyle),
+                      ],
+                    ),
+                  )
+                : playButtonLabel.isNotEmpty
                 ? Row(
                     mainAxisSize: .min,
                     children: [
@@ -392,7 +435,7 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       return (horizontalPadding + playIconSize + iconGap + textWidth).clamp(64.0, double.infinity).toDouble();
     }
 
-    final estimatedPlayWidth = playButtonWidthEstimate();
+    final estimatedPlayWidth = macWidth ?? playButtonWidthEstimate();
     double estimatedRowWidth(List<FocusableAction> actions) {
       if (actions.isEmpty) return 0;
       var width = estimatedPlayWidth;
@@ -441,28 +484,23 @@ extension _MediaDetailActionButtons on _MediaDetailScreenState {
       return _buildPlaybackTracksStatus(context, metadata, isTv: false, tvScale: tvScale, maxWidth: remaining);
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
-        // TV screens are wide and D-pad focus should see every direct action.
-        // On smaller online screens, hidden actions remain available from ⋮.
-        final actions = isTv || !maxWidth.isFinite || estimatedRowWidth(allActions) <= maxWidth
-            ? allActions
-            : compactActionsFor(maxWidth);
-        final status = tracksStatusFor(actions, maxWidth);
-        if (status == null) return actionBar(actions);
-        return SizedBox(
-          height: actionSize,
-          child: Row(
-            children: [
-              actionBar(actions),
-              Expanded(
-                child: Align(alignment: .centerRight, child: status),
-              ),
-            ],
+    // TV screens are wide and D-pad focus should see every direct action.
+    // On smaller online screens, hidden actions remain available from ⋮.
+    final actions = isTv || !maxWidth.isFinite || estimatedRowWidth(allActions) <= maxWidth
+        ? allActions
+        : compactActionsFor(maxWidth);
+    final status = tracksStatusFor(actions, maxWidth);
+    if (status == null) return actionBar(actions);
+    return SizedBox(
+      height: actionSize,
+      child: Row(
+        children: [
+          actionBar(actions),
+          Expanded(
+            child: Align(alignment: .centerRight, child: status),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 

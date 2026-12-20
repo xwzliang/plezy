@@ -2168,6 +2168,40 @@ void main() {
       expect(saved?.index, 1);
     });
 
+    testWidgets('Mac Resume shows elapsed time and proportional progress alongside version selection', (tester) async {
+      final movie = testMediaItem(
+        id: 'partial_movie',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.movie,
+        title: 'Partial Movie',
+        serverId: 'server_1',
+        serverName: 'Server',
+        viewOffsetMs: 900000,
+        durationMs: 3600000,
+        mediaVersions: [
+          MediaVersion(id: 'v1', videoResolution: '1080'),
+          MediaVersion(id: 'v2', videoResolution: '4k'),
+        ],
+      );
+      await pumpPhoneDetail(tester, _FakeMediaServerClient(show: movie, childrenByParent: const {}), movie);
+      final resume = find.widgetWithText(FilledButton, '${t.common.resume} 15:00');
+      expect(tester.getSize(resume).width, 260);
+      final ink = tester.widget<Ink>(find.descendant(of: resume, matching: find.byType(Ink)));
+      final gradient = (ink.decoration! as BoxDecoration).gradient! as LinearGradient;
+      expect(gradient.stops, [0.25, 0.25]);
+      expect(
+        find.descendant(
+          of: find.byType(FocusableActionBar),
+          matching: find.byIcon(Symbols.keyboard_arrow_down_rounded),
+        ),
+        findsOneWidget,
+      );
+      tester.view.physicalSize = const Size(360, 800);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(resume).width, lessThan(260));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
     testWidgets('single-version movie keeps the plain play button', (tester) async {
       final movie = testMediaItem(
         id: 'single_version',
