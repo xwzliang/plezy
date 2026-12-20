@@ -267,6 +267,20 @@ void main() {
     );
   });
 
+  testWidgets('Mac sidebar puts Search first and honors appearance overrides', (tester) async {
+    await _pumpBasicRail(tester, alwaysExpanded: true);
+    final settings = SettingsService.instance;
+    expect(settings.read(SettingsService.alwaysKeepSidebarOpen), isTrue);
+    expect(settings.read(SettingsService.showHeroSection), isFalse);
+    final first = find.byType(NavigationRailItem).first;
+    expect(find.descendant(of: first, matching: find.text('Search')), findsOneWidget);
+    expect(tester.getSize(first), const Size(226, 36));
+    await settings.write(SettingsService.alwaysKeepSidebarOpen, false);
+    await settings.write(SettingsService.showHeroSection, true);
+    expect(settings.read(SettingsService.alwaysKeepSidebarOpen), isFalse);
+    expect(settings.read(SettingsService.showHeroSection), isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('expanded rail destination uses a full-width stadium indicator', (tester) async {
     await _pumpBasicRail(tester, alwaysExpanded: true);
 

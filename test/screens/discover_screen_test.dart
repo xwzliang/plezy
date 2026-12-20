@@ -735,6 +735,19 @@ void main() {
       expect(fade.colors[3], scaffoldBg);
     }
 
+    // Turning the banner off and back on must stop and restart rotation.
+    await SettingsService.instance.write(SettingsService.showHeroSection, false);
+    await tester.pump();
+    expect(find.byType(PageView), findsNothing);
+    await tester.pump(const Duration(seconds: 9));
+    await SettingsService.instance.write(SettingsService.showHeroSection, true);
+    await tester.pump();
+    final controller = tester.widget<PageView>(find.byType(PageView)).controller!;
+    expect(controller.page, 0);
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pump(const Duration(milliseconds: 550));
+    expect(controller.page, 1);
+
     // Dispose the screen so the hero's periodic timers are cancelled before
     // the binding's pending-timer check.
     await tester.pumpWidget(const SizedBox());

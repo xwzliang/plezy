@@ -126,7 +126,7 @@ class NavigationRailItem extends StatelessWidget {
 
   /// Fixed content width of the expanded layout, so the collapse morph and
   /// the rail width animation stay in lockstep.
-  final double expandedContentWidth;
+  double get expandedContentWidth => SideNavigationRailState.preferredExpandedWidth - 24;
 
   /// Expanded row height: fixed for collapsible items, a minimum for
   /// expanded-only items (whose labels may add a second line).
@@ -159,7 +159,6 @@ class NavigationRailItem extends StatelessWidget {
     this.autofocus = false,
     this.iconSize = 22,
     this.horizontalPadding = 17,
-    this.expandedContentWidth = SideNavigationRailState.expandedWidth - 24,
     this.expandedHeight = 48,
     this.suppressSelectedBackground = false,
     this.focusAlpha = 0.12,
@@ -178,6 +177,7 @@ class NavigationRailItem extends StatelessWidget {
     final showSelected = isSelected && !suppressSelectedBackground && !(collapsedLayout && PlatformDetector.isTV());
     final accent = InfuseStyle.accentOf(context);
     if (focused) return accent.withValues(alpha: showSelected ? 0.26 : focusAlpha);
+    if (showSelected && PlatformDetector.isMacDesktop && !collapsedLayout) return t.text.withValues(alpha: 0.14);
     if (showSelected) return accent.withValues(alpha: 0.16);
     return null;
   }
@@ -194,9 +194,12 @@ class NavigationRailItem extends StatelessWidget {
       iconWidget ??
       AppIcon(
         isSelected && selectedIcon != null ? selectedIcon! : icon,
-        fill: 1,
+        fill: PlatformDetector.isMacDesktop ? 0 : 1,
+        weight: PlatformDetector.isMacDesktop ? 400 : null,
         size: iconSize,
-        color: isSelected ? InfuseStyle.accentOf(context) : t.textMuted,
+        color: isSelected || (PlatformDetector.isMacDesktop && icon != Symbols.search_rounded)
+            ? InfuseStyle.accentOf(context)
+            : t.textMuted,
       );
 
   static double _collapsedItemWidth(BuildContext context) =>
@@ -273,13 +276,17 @@ class NavigationRailItem extends StatelessWidget {
   }
 
   Widget _buildExpandedLayout(BuildContext context, MonoTokens t, {required bool focused, required bool fixedHeight}) {
+    final search = PlatformDetector.isMacDesktop && icon == Symbols.search_rounded;
     return Container(
       constraints: fixedHeight ? null : BoxConstraints(minHeight: expandedHeight),
       alignment: .centerLeft,
       padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: fixedHeight ? 0 : 8),
       decoration: BoxDecoration(
-        color: _indicatorColor(context, t, focused: focused, expansion: 1),
-        borderRadius: BorderRadius.circular(InfuseStyle.sidebarItemRadius),
+        color:
+            _indicatorColor(context, t, focused: focused, expansion: 1) ??
+            (search ? t.text.withValues(alpha: 0.09) : null),
+        borderRadius: BorderRadius.circular(search ? 20 : InfuseStyle.sidebarItemRadius),
+        border: search ? Border.all(color: t.text.withValues(alpha: 0.16)) : null,
       ),
       child: _buildExpandedContent(context, t, labelOpacity: 1, showLeading: true),
     );
@@ -447,6 +454,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   static const double collapsedWidth = 80.0;
   static const double tvCollapsedWidth = 48.0;
   static const double expandedWidth = 220.0;
+  static double get preferredExpandedWidth => PlatformDetector.isMacDesktop ? 250 : expandedWidth;
   static const double _horizontalPadding = 12.0;
   static const double _collapsedHorizontalPadding = 4.0;
   static const double _itemGap = 4.0;
@@ -770,6 +778,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     return [
       if (widget.isOfflineMode && widget.onReconnect != null) _kReconnect,
       if (!widget.isOfflineMode) ...[
+        if (PlatformDetector.isMacDesktop) _kSearch,
         _kHome,
         if (hasNowPlaying) _kNowPlaying,
         _kLibraries,
@@ -785,7 +794,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         ],
         if (hasLiveTv) 'liveTv',
         if (hasExplore) _kExplore,
-        _kSearch,
+        if (!PlatformDetector.isMacDesktop) _kSearch,
       ],
       if (_showDownloads) _kDownloads,
       _kSettings,
@@ -963,7 +972,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
               child: AnimatedContainer(
                 duration: expandDuration,
                 curve: expandCurve,
-                width: isCollapsed ? effectiveCollapsedWidth : expandedWidth,
+                width: isCollapsed ? effectiveCollapsedWidth : preferredExpandedWidth,
                 clipBehavior: Clip.hardEdge,
                 decoration: const BoxDecoration(),
                 child: Stack(
@@ -1026,6 +1035,10 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                       const SizedBox(height: _itemGap),
                                     ],
                                     if (!widget.isOfflineMode) ...[
+                                      if (PlatformDetector.isMacDesktop) ...[
+                                        _buildSearchItem(isCollapsed),
+                                        SizedBox(height: isCollapsed ? _itemGap : 12),
+                                      ],
                                       _buildNavItem(
                                         icon: Symbols.home_rounded,
                                         selectedIcon: Symbols.home_rounded,
@@ -1073,16 +1086,10 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                         ),
                                         const SizedBox(height: _itemGap),
                                       ],
-                                      _buildNavItem(
-                                        icon: Symbols.search_rounded,
-                                        selectedIcon: Symbols.search_rounded,
-                                        label: Translations.of(context).common.search,
-                                        isSelected: widget.selectedTab == NavigationTabId.search,
-                                        onTap: () => widget.onDestinationSelected(NavigationTabId.search),
-                                        focusNode: _focusTracker.get(_kSearch),
-                                        isCollapsed: isCollapsed,
-                                      ),
-                                      const SizedBox(height: _itemGap),
+                                      if (!PlatformDetector.isMacDesktop) ...[
+                                        _buildSearchItem(isCollapsed),
+                                        const SizedBox(height: _itemGap),
+                                      ],
                                     ],
                                     // Downloads (hidden on Apple TV — no user
                                     // file storage)
@@ -1132,6 +1139,16 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     );
   }
 
+  Widget _buildSearchItem(bool isCollapsed) => _buildNavItem(
+    icon: Symbols.search_rounded,
+    selectedIcon: Symbols.search_rounded,
+    label: Translations.of(context).common.search,
+    isSelected: widget.selectedTab == NavigationTabId.search,
+    onTap: () => widget.onDestinationSelected(NavigationTabId.search),
+    focusNode: _focusTracker.get(_kSearch),
+    isCollapsed: isCollapsed,
+  );
+
   Widget _buildNavItem({
     required IconData icon,
     required IconData selectedIcon,
@@ -1147,13 +1164,18 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     return NavigationRailItem(
       icon: icon,
       selectedIcon: selectedIcon,
+      iconSize: PlatformDetector.isMacDesktop ? 18 : 22,
+      expandedHeight: PlatformDetector.isMacDesktop ? 36 : 48,
+      horizontalPadding: PlatformDetector.isMacDesktop ? 12 : 17,
       label: Text(
         label,
         style: TextStyle(fontSize: 14, fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400),
         overflow: .ellipsis,
         maxLines: 1,
       ),
-      labelColor: isSelected ? t.text : t.textMuted,
+      labelColor: isSelected || (PlatformDetector.isMacDesktop && icon != Symbols.search_rounded)
+          ? t.text
+          : t.textMuted,
       collapsedLabel: label,
       isSelected: isSelected,
       isCollapsed: isCollapsed,
@@ -1277,7 +1299,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
     final isLoading = librariesProvider.isLoading;
     final isLibrariesTabSelected = widget.selectedTab == NavigationTabId.libraries;
     final allEmpty = visibleRows.isEmpty && hiddenLibraryCount == 0;
-    final headerLabelColor = isLibrariesTabSelected ? t.text : t.textMuted;
+    final headerLabelColor = isLibrariesTabSelected || PlatformDetector.isMacDesktop ? t.text : t.textMuted;
 
     Widget buildChevron(double opacity) {
       return AppIcon(
@@ -1296,6 +1318,9 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         // smaller header type is reserved for the nested sub-headers.
         NavigationRailItem(
           icon: Symbols.video_library_rounded,
+          iconSize: PlatformDetector.isMacDesktop ? 18 : 22,
+          expandedHeight: PlatformDetector.isMacDesktop ? 36 : 48,
+          horizontalPadding: PlatformDetector.isMacDesktop ? 12 : 17,
           label: Text(
             Translations.of(context).navigation.libraries,
             style: TextStyle(fontSize: 14, fontWeight: isLibrariesTabSelected ? FontWeight.w600 : FontWeight.w400),
@@ -1527,9 +1552,9 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
           Text(
             library.title,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: PlatformDetector.isMacDesktop ? 14 : 13,
               fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-              color: isSelected ? t.text : t.textMuted,
+              color: isSelected || PlatformDetector.isMacDesktop ? t.text : t.textMuted,
             ),
             overflow: .ellipsis,
           ),
@@ -1545,7 +1570,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       onTap: () => widget.onLibrarySelected(library.globalKey),
       focusNode: focusNode,
       iconSize: 18,
-      expandedHeight: 40,
+      expandedHeight: PlatformDetector.isMacDesktop ? 36 : 40,
+      horizontalPadding: PlatformDetector.isMacDesktop ? 30 : 17,
       suppressSelectedBackground: widget.isSidebarFocused,
       onNavigateRight: widget.onNavigateToContent,
     );

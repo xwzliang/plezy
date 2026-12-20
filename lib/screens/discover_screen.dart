@@ -100,6 +100,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   final PageController _heroController = PageController();
   final ScrollController _scrollController = ScrollController();
   final ValueNotifier<int> _heroIndex = ValueNotifier<int>(0);
+  late final _showHero = SettingsService.instance.listenable(SettingsService.showHeroSection);
+  bool _inBackground = false;
   Timer? _autoScrollTimer;
   Timer? _indicatorTimer;
   final ValueNotifier<double> _indicatorProgress = ValueNotifier(0.0);
@@ -179,7 +181,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     return keys;
   }
 
-  bool get _isHeroSectionVisible => _onDeck.isNotEmpty && context.settingsRead(SettingsService.showHeroSection);
+  bool get _isHeroSectionVisible => _onDeck.isNotEmpty && _showHero.value;
 
   // Memoized on provider list identity (the provider always replaces _onDeck/
   // _hubs with fresh instances on change, never mutates in place) so unrelated
@@ -398,6 +400,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     _heroFocusNode.addListener(_onHeroFocusChanged);
     _discover = context.read<DiscoverProvider>();
     _seenLoadGeneration = _discover.loadGeneration;
+    _showHero.addListener(_startAutoScroll);
     _discover.addListener(_onDiscoverChanged);
     _updateHubKeys();
     unawaited(_discover.load());
@@ -435,12 +438,17 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       });
     }
     _applyPendingTvBrowseRailFocus();
+    if (_canAutoScroll != (_autoScrollTimer?.isActive ?? false)) _startAutoScroll();
 
     if ((isNewLoad || heroOutOfBounds) && _heroController.hasClients && _onDeck.isNotEmpty) {
       _heroController.jumpToPage(0);
     }
     // Focus hero when fresh content lands, but only if no modal route is on top
-    if (isNewLoad && !PlatformDetector.isTV() && _onDeck.isNotEmpty && (ModalRoute.of(context)?.isCurrent ?? false)) {
+    if (isNewLoad &&
+        !PlatformDetector.isTV() &&
+        _isTabVisible &&
+        _isHeroSectionVisible &&
+        (ModalRoute.of(context)?.isCurrent ?? false)) {
       _heroFocusNode.requestFocus();
     }
 
@@ -453,13 +461,11 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (PlatformDetector.isTV() && (hasContent || (!_isLoading && !_areHubsLoading))) {
         _initialLoadComplete = true;
         _focusTvBrowseRailWhenReady(initial: true);
-      } else if (!PlatformDetector.isTV() && _onDeck.isNotEmpty) {
+      } else if (!PlatformDetector.isTV() && (_isHeroSectionVisible || (!_showHero.value && hasContent))) {
         _initialLoadComplete = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
-          if (_heroFocusNode.canRequestFocus) {
-            _heroFocusNode.requestFocus();
-          }
+          if (!mounted || !_isTabVisible || !(ModalRoute.of(context)?.isCurrent ?? false)) return;
+          _focusContentFromAppBar();
         });
       }
     }
@@ -515,6 +521,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   @override
   void dispose() {
+    _showHero.removeListener(_startAutoScroll);
     _discover.removeListener(_onDiscoverChanged);
     WidgetsBinding.instance.removeObserver(this);
     _autoScrollTimer?.cancel();
@@ -532,7 +539,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    _inBackground = state != AppLifecycleState.resumed;
+    if (!_inBackground) {
       // Restart auto-scroll only if discover tab is visible
       if (_isTabVisible && !_isAutoScrollPaused) _startAutoScroll();
       // Stale hubs refetch on every resume — cheap timestamp check, and a
@@ -543,17 +551,26 @@ class _DiscoverScreenState extends State<DiscoverScreen>
       if (!startedFullPass && (Platform.isIOS || Platform.isAndroid)) {
         unawaited(_discover.refreshContinueWatching());
       }
-    } else if (state == AppLifecycleState.inactive || state == AppLifecycleState.hidden) {
+    } else {
       // Stop animations to prevent scroll state corruption while backgrounded
       _autoScrollTimer?.cancel();
       _stopIndicatorProgress();
     }
   }
 
+  bool get _canAutoScroll =>
+      mounted &&
+      _isTabVisible &&
+      !_inBackground &&
+      !_isAutoScrollPaused &&
+      !PlatformDetector.isTV() &&
+      _showHero.value &&
+      _onDeck.length > 1;
+
   void _startAutoScroll() {
     _autoScrollTimer?.cancel();
-    if (PlatformDetector.isTV()) return;
-    if (_isAutoScrollPaused) return;
+    _stopIndicatorProgress();
+    if (!_canAutoScroll) return;
 
     _startIndicatorProgress();
     _autoScrollTimer = Timer.periodic(_heroAutoScrollDuration, (timer) {
@@ -566,12 +583,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
       final nextPage = (_heroIndex.value + 1) % _onDeck.length;
       _heroController.animateToPage(nextPage, duration: const Duration(milliseconds: 500), curve: Curves.easeInOut);
-      // Wait for page transition to complete before resetting progress
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (mounted && !_isAutoScrollPaused) {
-          _startIndicatorProgress();
-        }
-      });
+      // PageView.onPageChanged restarts both timers for swipes and animations.
     });
   }
 
@@ -596,11 +608,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   void _stopIndicatorProgress() {
     _indicatorTimer?.cancel();
-  }
-
-  void _resetAutoScrollTimer() {
-    _autoScrollTimer?.cancel();
-    _startAutoScroll();
   }
 
   void _pauseAutoScroll() {
@@ -639,6 +646,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   void focusActiveTabIfReady() {
     if (PlatformDetector.isTV()) {
       _focusTvBrowseRailWhenReady();
+      return;
+    }
+    if (!_showHero.value && _allHubKeys.isNotEmpty) {
+      _focusContentFromAppBar();
       return;
     }
     _focusTopBoundary();
@@ -857,8 +868,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
         children: [
           if (!PlatformDetector.isTV())
             Text(
-              t.discover.title,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: foregroundColor, fontWeight: .bold),
+              PlatformDetector.isMacDesktop ? t.common.home : t.discover.title,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: foregroundColor,
+                fontWeight: .bold,
+                fontSize: PlatformDetector.isMacDesktop ? 15 : null,
+              ),
             ),
           const Spacer(),
           // TV only: a fullscreen leanback app hides the system clock, while a
@@ -1022,7 +1037,10 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                   }
                   // Add top padding when hero is not shown
                   return SliverToBoxAdapter(
-                    child: SizedBox(height: kToolbarHeight + MediaQuery.paddingOf(context).top + 16),
+                    child: SizedBox(
+                      height:
+                          kToolbarHeight + MediaQuery.paddingOf(context).top + (PlatformDetector.isMacDesktop ? 4 : 16),
+                    ),
                   );
                 },
               ),
@@ -1252,7 +1270,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 onPageChanged: (index) {
                   if (index >= 0 && index < _onDeck.length) {
                     _heroIndex.value = index;
-                    _resetAutoScrollTimer();
+                    _startAutoScroll();
                   }
                 },
                 itemBuilder: (context, index) {
@@ -1263,7 +1281,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
               // Hidden on TV only (issue #600: pointer-only control unreachable
               // via d-pad) — never gated on transient input mode, which back-key
               // events, BT keyboards, and gamepads can flip on phones/desktop.
-              if (!isTv)
+              if (!isTv && _onDeck.length > 1)
                 Positioned(
                   bottom: 16,
                   left: -26,

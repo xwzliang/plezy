@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -215,6 +216,9 @@ class TvDetectionService {
 }
 
 class PlatformDetector {
+  /// Use the Flutter target so Mac layouts are testable on any host.
+  static bool get isMacDesktop => defaultTargetPlatform == TargetPlatform.macOS && !isTV();
+
   static bool isTV() {
     return TvDetectionService.isTVSync();
   }

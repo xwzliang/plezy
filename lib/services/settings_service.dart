@@ -653,7 +653,8 @@ class SettingsService extends BaseSharedPreferencesService {
   static const seekTimeSmall = IntPref('seek_time_small', defaultValue: 10);
   static const seekTimeLarge = IntPref('seek_time_large', defaultValue: 30);
   static const rewindOnResume = IntPref('rewind_on_resume');
-  static const showHeroSection = BoolPref('show_hero_section', defaultValue: true);
+  static bool _showHeroByDefault() => !PlatformDetector.isMacDesktop;
+  static const showHeroSection = BoolPref('show_hero_section', defaultValueProvider: _showHeroByDefault);
   static const tvFullCardLayout = BoolPref('tv_full_card_layout', defaultValue: false);
   static const focusGlow = BoolPref('focus_glow', defaultValue: true);
   static const useGlobalHubs = BoolPref('use_global_hubs', defaultValue: true);
@@ -874,7 +875,11 @@ class SettingsService extends BaseSharedPreferencesService {
   /// at all. UI-only: catalog sources stay connected so watchlist surfaces
   /// keep working while the tab is hidden.
   static const showExploreTab = BoolPref('show_explore_tab', defaultValue: true);
-  static const alwaysKeepSidebarOpen = BoolPref('always_keep_sidebar_open');
+  static bool _dockSidebarByDefault() => PlatformDetector.isMacDesktop;
+  static const alwaysKeepSidebarOpen = BoolPref(
+    'always_keep_sidebar_open',
+    defaultValueProvider: _dockSidebarByDefault,
+  );
 
   /// Sidebar Libraries section expansion. Persisted so a collapsed section
   /// stays collapsed across launches instead of springing back open (#1896).

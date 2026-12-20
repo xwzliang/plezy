@@ -1499,7 +1499,7 @@ class _MainScreenState extends State<MainScreen>
   double _sideNavigationWidth(BuildContext context, {required bool alwaysExpanded}) {
     final isExpanded = alwaysExpanded || _isSidebarFocused;
     return isExpanded
-        ? SideNavigationRailState.expandedWidth
+        ? SideNavigationRailState.preferredExpandedWidth
         : SideNavigationRailState.collapsedWidthForContext(context);
   }
 
@@ -2091,10 +2091,13 @@ class _MainScreenState extends State<MainScreen>
     if (useSideNav) {
       return SettingValueBuilder<bool>(
         pref: SettingsService.alwaysKeepSidebarOpen,
-        builder: (context, alwaysExpanded, _) {
+        builder: (context, keepOpen, _) {
+          // A docked sidebar would leave too little usable content in a narrow Mac window.
+          final alwaysExpanded =
+              keepOpen && (!PlatformDetector.isMacDesktop || MediaQuery.sizeOf(context).width >= 900);
           final targetContentOffset = _sideNavigationWidth(context, alwaysExpanded: alwaysExpanded);
           final reservedContentOffset = alwaysExpanded
-              ? SideNavigationRailState.expandedWidth
+              ? SideNavigationRailState.preferredExpandedWidth
               : SideNavigationRailState.collapsedWidthForContext(context);
 
           return OverlaySheetHost(
