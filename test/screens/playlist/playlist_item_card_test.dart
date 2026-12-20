@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/i18n/strings.g.dart';
 import 'package:plezy/media/media_item.dart';
 import 'package:plezy/media/media_kind.dart';
@@ -20,14 +19,15 @@ import '../../test_helpers/prefs.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUpAll(() => LocaleSettings.setLocaleSync(AppLocale.en));
+
   setUp(() async {
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
     await SettingsService.getInstance();
-    LocaleSettings.setLocaleSync(AppLocale.en);
   });
 
-  testWidgets('watched leaf uses the shared compact checkmark and remains tappable', (tester) async {
+  testWidgets('watched leaf keeps compact artwork clear and remains tappable', (tester) async {
     final store = WatchStateStore();
     addTearDown(store.dispose);
     var tapCount = 0;
@@ -46,7 +46,8 @@ void main() {
     final indicator = find.byType(WatchedIndicator);
     expect(indicator, findsOneWidget);
     expect(tester.widget<WatchedIndicator>(indicator).size, WatchedIndicatorSize.compact);
-    expect(find.descendant(of: indicator, matching: find.byIcon(Symbols.check_rounded)), findsOneWidget);
+    expect(find.byType(UnwatchedCornerTriangle), findsNothing);
+    expect(tester.widget<WatchedIndicator>(indicator).item.isWatched, isTrue);
     expect(find.byType(MediaProgressBar), findsNothing);
 
     await tester.tap(find.text('Watched movie'));
@@ -70,7 +71,7 @@ void main() {
 
     expect(find.byType(WatchedIndicator), findsOneWidget);
     expect(find.byType(MediaProgressBar), findsOneWidget);
-    expect(find.byIcon(Symbols.check_rounded), findsNothing);
+    expect(find.byType(UnwatchedCornerTriangle), findsNothing);
   });
 
   testWidgets('zero, terminal, and past-end offsets do not render a progress bar', (tester) async {
@@ -135,14 +136,14 @@ void main() {
 
     await _pumpCard(tester, store: store, item: item);
     expect(find.byType(MediaProgressBar), findsNothing);
-    expect(find.byIcon(Symbols.check_rounded), findsNothing);
+    expect(find.byType(UnwatchedCornerTriangle), findsOneWidget);
 
     WatchStateNotifier().notifyProgress(item: item, viewOffset: 30000, duration: 120000);
     await tester.pump();
     await tester.pump();
 
     expect(find.byType(MediaProgressBar), findsOneWidget);
-    expect(find.byIcon(Symbols.check_rounded), findsNothing);
+    expect(find.byType(UnwatchedCornerTriangle), findsNothing);
     expect(item.viewOffsetMs, isNull);
     expect(item.isWatched, isFalse);
 
@@ -151,7 +152,8 @@ void main() {
     await tester.pump();
 
     expect(find.byType(MediaProgressBar), findsNothing);
-    expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
+    expect(find.byType(UnwatchedCornerTriangle), findsNothing);
+    expect(tester.widget<WatchedIndicator>(find.byType(WatchedIndicator)).item.isWatched, isTrue);
     expect(item.viewOffsetMs, isNull);
     expect(item.isWatched, isFalse);
   });
