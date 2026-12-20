@@ -146,10 +146,14 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
   final SliverChildMemo<MediaItem> _cardMemo = SliverChildMemo<MediaItem>();
 
   double _itemExtent = 0;
+  bool get _macShelf => PlatformDetector.isMacDesktop && !widget.inset && widget.cardSizing == HubCardSizing.shelf;
+
   double _leadingPaddingFor(bool isTv) => widget.inset
       ? 0.0
       : isTv
       ? TvLayoutConstants.shelfHorizontalInset
+      : _macShelf
+      ? 36.0
       : 12.0;
   double get _leadingPadding => _leadingPaddingFor(PlatformDetector.isTV());
   String get _focusMemoryKey {
@@ -468,6 +472,18 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     );
   }
 
+  // Mac shelves scroll continuously, so keep stable artwork sizes while
+  // resizing the window. Leave room for the next item at small widths.
+  double _macCardWidth(double available, int density, bool wide, bool square) {
+    final scale = LibraryDensity.factor(density);
+    final width = wide
+        ? 244 + 180 * scale
+        : square
+        ? 112 + 80 * scale
+        : 88 + 64 * scale;
+    return math.min(width + MediaCard.gridCardPadding.horizontal, available * 0.8);
+  }
+
   /// TV shelf cards share [TvBrowseRailLayout.cardWidthFor] so the two
   /// remaining HubSection-on-TV surfaces (live TV "What's On", catalog item
   /// related rows) match the rails every neighboring TV screen renders —
@@ -496,6 +512,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
     final isKeyboardMode = InputModeTracker.isKeyboardMode(context);
     final isTv = PlatformDetector.isTV();
     final leadingPadding = _leadingPaddingFor(isTv);
+    final macShelf = _macShelf;
     final titleStyle = Theme.of(
       context,
     ).textTheme.titleLarge?.copyWith(fontSize: isTv ? 26 : 20, fontWeight: FontWeight.w700, letterSpacing: -0.35);
@@ -504,72 +521,90 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
       padding: .only(
         bottom: isTv
             ? (!widget.inset && widget.cardSizing == HubCardSizing.shelf ? TvLayoutConstants.shelfVerticalGap : 0)
+            : macShelf
+            ? 16
             : 6,
       ),
       child: Column(
         crossAxisAlignment: .start,
         mainAxisSize: .min,
         children: [
-          // Hub header (NOT focusable - titles should not be focusable)
-          Padding(
-            padding: widget.inset
-                ? EdgeInsets.symmetric(vertical: isTv ? 6 : 4)
-                : EdgeInsets.fromLTRB(leadingPadding - 4, isTv ? 8 : 6, 8, isTv ? 8 : 6),
-            child: ExcludeFocus(
-              child: InkWell(
-                mouseCursor: widget.hub.more ? SystemMouseCursors.click : MouseCursor.defer,
-                onTap: widget.hub.more ? () => _navigateToHubDetail(context) : null,
-                borderRadius: BorderRadius.circular(tokens(context).radiusSm),
-                child: Padding(
-                  padding: widget.inset
-                      ? const EdgeInsets.symmetric(vertical: 2)
-                      : const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Row(
-                    mainAxisSize: .min,
-                    children: [
-                      AppIcon(widget.icon, fill: 1, size: isTv ? 28 : 20, color: InfuseStyle.accentOf(context)),
-                      SizedBox(width: isTv ? 12 : 8),
-                      Flexible(
-                        child: Text(widget.hub.title, style: titleStyle, overflow: .ellipsis, maxLines: 1),
-                      ),
-                      if (widget.totalResults case final totalResults?) ...[
-                        SizedBox(width: isTv ? 12 : 8),
-                        Text(
-                          t.explore.totalResults(n: totalResults),
-                          maxLines: 1,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
-                            fontSize: isTv ? 17 : null,
-                            fontWeight: FontWeight.w600,
-                          ),
+          // Keep the heading whenever it also provides navigation or attribution.
+          if (!macShelf ||
+              !widget.isInContinueWatching ||
+              widget.hub.more ||
+              widget.showServerName ||
+              widget.totalResults != null)
+            Padding(
+              padding: widget.inset
+                  ? EdgeInsets.symmetric(vertical: isTv ? 6 : 4)
+                  : EdgeInsets.fromLTRB(
+                      leadingPadding - 4,
+                      isTv ? 8 : 6,
+                      macShelf ? leadingPadding - 4 : 8,
+                      isTv ? 8 : 6,
+                    ),
+              child: ExcludeFocus(
+                child: InkWell(
+                  mouseCursor: widget.hub.more ? SystemMouseCursors.click : MouseCursor.defer,
+                  onTap: widget.hub.more ? () => _navigateToHubDetail(context) : null,
+                  borderRadius: BorderRadius.circular(tokens(context).radiusSm),
+                  child: Padding(
+                    padding: widget.inset
+                        ? const EdgeInsets.symmetric(vertical: 2)
+                        : const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Row(
+                      mainAxisSize: .min,
+                      children: [
+                        if (!macShelf) ...[
+                          AppIcon(widget.icon, fill: 1, size: isTv ? 28 : 20, color: InfuseStyle.accentOf(context)),
+                          SizedBox(width: isTv ? 12 : 8),
+                        ],
+                        Flexible(
+                          fit: macShelf && widget.hub.more && !isKeyboardMode ? FlexFit.tight : FlexFit.loose,
+                          child: Text(widget.hub.title, style: titleStyle, overflow: .ellipsis, maxLines: 1),
                         ),
-                      ],
-                      if (widget.showServerName && widget.hub.serverName != null) ...[
-                        const SizedBox(width: 8),
-                        Text(
-                          '•',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                        if (widget.totalResults case final totalResults?) ...[
+                          SizedBox(width: isTv ? 12 : 8),
+                          Text(
+                            t.explore.totalResults(n: totalResults),
+                            maxLines: 1,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.62),
+                              fontSize: isTv ? 17 : null,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          widget.hub.serverName!,
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                        ],
+                        if (widget.showServerName && widget.hub.serverName != null) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            '•',
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 8),
+                          Text(
+                            widget.hub.serverName!,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.7),
+                            ),
+                          ),
+                        ],
+                        if (widget.hub.more && !isKeyboardMode) ...[
+                          const SizedBox(width: 4),
+                          if (macShelf)
+                            Text(t.common.viewAll, style: TextStyle(fontSize: 13, color: InfuseStyle.accentOf(context)))
+                          else
+                            AppIcon(Symbols.chevron_right_rounded, fill: 1, size: isTv ? 26 : 20),
+                        ],
                       ],
-                      if (widget.hub.more && !isKeyboardMode) ...[
-                        const SizedBox(width: 4),
-                        AppIcon(Symbols.chevron_right_rounded, fill: 1, size: isTv ? 26 : 20),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
 
           if (widget.hub.items.isNotEmpty)
             Focus(
@@ -592,7 +627,16 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     final hasEpisodes = widget.hub.items.any((item) => item.usesWideAspectRatio(episodePosterMode));
                     final hasNonEpisodes = widget.hub.items.any((item) => !item.usesWideAspectRatio(episodePosterMode));
 
-                    final isMixedHub = hasEpisodes && hasNonEpisodes;
+                    // Use the same backdrop selection as mixed rows even when the last
+                    // episode leaves Continue Watching and only movies remain.
+                    final wideResume =
+                        macShelf &&
+                        widget.isInContinueWatching &&
+                        episodePosterMode == EpisodePosterMode.episodeThumbnail &&
+                        widget.hub.items.every(
+                          (item) => item.usesWideAspectRatio(episodePosterMode, mixedHubContext: true),
+                        );
+                    final isMixedHub = (hasEpisodes && hasNonEpisodes) || wideResume;
 
                     // 16:9 when every item is wide (episode thumbnails, clips,
                     // home videos), or for mixed hubs in episode-thumbnail
@@ -600,7 +644,8 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     // same gate as TvBrowseRail — since episodes already fold
                     // the mode into usesWideAspectRatio (#2036).
                     final useWideLayout =
-                        hasEpisodes && (!hasNonEpisodes || episodePosterMode == EpisodePosterMode.episodeThumbnail);
+                        wideResume ||
+                        (hasEpisodes && (!hasNonEpisodes || episodePosterMode == EpisodePosterMode.episodeThumbnail));
 
                     // Music hubs render square album/artist artwork
                     final isSquareHub =
@@ -611,7 +656,9 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     // same gutter the grid uses, so a row and the "see all"
                     // grid behind it render the same card at equal width.
                     final gridGap = svc.read(SettingsService.gridSpacing).gridGap;
-                    final cardWidth = isTv && widget.cardSizing == HubCardSizing.shelf
+                    final cardWidth = macShelf
+                        ? _macCardWidth(constraints.maxWidth, density, useWideLayout, isSquareHub)
+                        : isTv && widget.cardSizing == HubCardSizing.shelf
                         ? _getTvCardWidth(
                             context,
                             constraints.maxWidth,
@@ -638,7 +685,7 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                     // always carried 4px (2px each side) on top of the card's
                     // own 3px padding, so Tight stays byte-identical and the
                     // wider settings render exactly the grid gutter (#2226).
-                    final cardGap = math.max(4.0, gridGap);
+                    final cardGap = macShelf ? 18.0 + gridGap : math.max(4.0, gridGap);
                     final cardPadding = widget.inset
                         ? EdgeInsets.only(right: cardGap)
                         : EdgeInsets.symmetric(horizontal: cardGap / 2);
@@ -684,7 +731,14 @@ class HubSectionState extends State<HubSection> with MountedSetStateMixin, Skele
                           scrollCacheExtent: isTv ? null : const ScrollCacheExtent.pixels(0),
                           padding: widget.inset
                               ? EdgeInsets.symmetric(vertical: isTv ? 6 : 2)
-                              : EdgeInsets.symmetric(horizontal: isTv ? leadingPadding : 8, vertical: isTv ? 6 : 2),
+                              : EdgeInsets.symmetric(
+                                  horizontal: macShelf
+                                      ? leadingPadding - cardGap / 2 - MediaCard.gridCardPadding.left
+                                      : isTv
+                                      ? leadingPadding
+                                      : 8,
+                                  vertical: isTv ? 6 : 2,
+                                ),
                           itemCount: isKeyboardMode ? _totalItemCount : widget.hub.items.length,
                           itemBuilder: (context, index) {
                             final isItemFocused = hasFocus && index == _focusedIndex;

@@ -647,7 +647,10 @@ class MediaCardState extends State<MediaCard> with ContextMenuTapMixin<MediaCard
       artworkDim: widget.artworkDim,
     );
     final overlays = <Widget>[
-      if (item is MediaItem && _showsWatchedIndicator(item)) WatchedIndicator(item: item),
+      if (item is MediaItem && _showsWatchedIndicator(item))
+        WatchedIndicator(item: item, edgeProgress: PlatformDetector.isMacDesktop && widget.isInContinueWatching),
+      if (PlatformDetector.isMacDesktop && widget.usesContinueWatchingAction && widget.onTap == null)
+        const Positioned.fill(child: _ResumeHover()),
       if (badgeLabels.isNotEmpty) _CatalogBadges(labels: badgeLabels),
     ];
     return ExcludeSemantics(
@@ -1634,6 +1637,33 @@ class SkeletonLoader extends StatelessWidget {
         borderRadius: borderRadius ?? BorderRadius.circular(tokens(context).radiusSm),
       ),
       child: child,
+    );
+  }
+}
+
+/// Hovering should never rebuild the artwork or intercept its context menu.
+class _ResumeHover extends StatefulWidget {
+  const _ResumeHover();
+
+  @override
+  State<_ResumeHover> createState() => _ResumeHoverState();
+}
+
+class _ResumeHoverState extends State<_ResumeHover> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return MouseRegion(
+      opaque: false,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: _hovered && context.settingsRead(SettingsService.continueWatchingAction) == ContinueWatchingAction.play
+          ? const ColoredBox(
+              color: Color(0x33000000),
+              child: Center(child: AppIcon(Symbols.play_circle_rounded, color: Colors.white, size: 56)),
+            )
+          : const SizedBox.expand(),
     );
   }
 }

@@ -12,6 +12,7 @@ class MediaProgressBar extends StatelessWidget {
   final Color? backgroundColor;
   final Color? valueColor;
   final double? minHeight;
+  final BorderRadius? borderRadius;
 
   const MediaProgressBar({
     super.key,
@@ -20,6 +21,7 @@ class MediaProgressBar extends StatelessWidget {
     this.backgroundColor,
     this.valueColor,
     this.minHeight,
+    this.borderRadius,
   });
 
   @override
@@ -32,7 +34,7 @@ class MediaProgressBar extends StatelessWidget {
       backgroundColor: backgroundColor ?? Colors.white.withValues(alpha: 0.24),
       valueColor: AlwaysStoppedAnimation<Color>(valueColor ?? InfuseStyle.accentOf(context)),
       minHeight: height,
-      borderRadius: BorderRadius.circular(height),
+      borderRadius: borderRadius ?? BorderRadius.circular(height),
     );
   }
 }

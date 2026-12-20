@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,6 +35,42 @@ void main() {
   tearDown(() {
     TvDetectionService.debugSetAppleTVOverride(null);
   });
+
+  testWidgets('Mac resume shelf keeps movies wide and shows play on hover', (tester) async {
+    final item = testMediaItem(
+      id: 'movie',
+      title: 'Film',
+      kind: MediaKind.movie,
+      durationMs: 100000,
+      viewOffsetMs: 50000,
+    );
+    await tester.pumpWidget(
+      _TestApp(
+        child: HubSection(
+          hub: _hubWith(item),
+          focusMemory: HubFocusMemory(),
+          icon: Symbols.live_tv_rounded,
+          isInContinueWatching: true,
+        ),
+      ),
+    );
+    final card = tester.widget<MediaCard>(find.byType(MediaCard));
+    expect(card.mixedHubContext, isTrue);
+    expect(card.height, closeTo((card.width! - 6) * 9 / 16, 0.01));
+    final bar = find.byType(LinearProgressIndicator);
+    expect(tester.getSize(bar), Size(card.width! - 6, 6));
+    expect(tester.widget<LinearProgressIndicator>(bar).value, 0.5);
+    expect(find.byIcon(Symbols.play_circle_rounded), findsNothing);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: const Offset(750, 550));
+    await mouse.moveTo(tester.getCenter(find.byType(MediaCard)));
+    await tester.pump();
+    expect(find.byIcon(Symbols.play_circle_rounded), findsOneWidget);
+    await mouse.moveTo(const Offset(750, 550));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Symbols.play_circle_rounded), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('custom item callbacks own pointer actions', (tester) async {
     final item = testMediaItem(

@@ -107,6 +107,7 @@ class _UnwatchedCornerTrianglePainter extends CustomPainter {
 class WatchedIndicator extends StatelessWidget {
   final MediaItem item;
   final WatchedIndicatorSize size;
+  final bool edgeProgress;
 
   /// Overrides the settings read for the unwatched-count pill — pass it when
   /// the caller already watches [SettingsService.showUnwatchedCount] so pill
@@ -118,6 +119,7 @@ class WatchedIndicator extends StatelessWidget {
     required this.item,
     this.size = WatchedIndicatorSize.standard,
     this.showUnwatchedCount,
+    this.edgeProgress = false,
   });
 
   @override
@@ -127,7 +129,11 @@ class WatchedIndicator extends StatelessWidget {
     final hasActiveProgress = item.hasActiveProgress;
     final unwatched = item.unwatchedCount;
     final accent = InfuseStyle.accentOf(context);
-    final barInset = size == WatchedIndicatorSize.standard ? 8.0 : 6.0;
+    final barInset = edgeProgress
+        ? 0.0
+        : size == WatchedIndicatorSize.standard
+        ? 8.0
+        : 6.0;
     final showUnwatchedTriangle =
         showWatched && !item.isWatched && !hasActiveProgress && (item.isEpisode || item.isMovie);
 
@@ -157,13 +163,11 @@ class WatchedIndicator extends StatelessWidget {
             bottom: barInset,
             left: barInset,
             right: barInset,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(size.barMinHeight),
-              child: MediaProgressBar(
-                viewOffset: item.viewOffsetMs!,
-                duration: item.durationMs!,
-                minHeight: size.barMinHeight,
-              ),
+            child: MediaProgressBar(
+              viewOffset: item.viewOffsetMs!,
+              duration: item.durationMs!,
+              minHeight: edgeProgress ? 6 : size.barMinHeight,
+              borderRadius: edgeProgress ? BorderRadius.zero : null,
             ),
           ),
         // Progress bar for seasons (viewed leaves / total leaves).
