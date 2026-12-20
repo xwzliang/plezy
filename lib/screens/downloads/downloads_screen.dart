@@ -699,11 +699,11 @@ class _DownloadedMusicContentState extends State<_DownloadedMusicContent>
   /// header plus its tracks in disc/track order. The album list itself is
   /// filtered and sorted by the active options.
   List<_MusicListEntry> _rowModels(DownloadProvider provider) {
-    final albums = applyDownloadsOptions(provider, provider.downloadedAlbums);
+    final music = provider.downloadedMusic;
+    final albums = applyDownloadsOptions(provider, music.albums);
     final rows = <_MusicListEntry>[];
     for (final album in albums) {
-      final tracks = provider.getDownloadedTracksForAlbum(album.globalKey);
-      if (tracks.isEmpty) continue;
+      final tracks = music.tracksByAlbum[album.globalKey]!;
       rows.add(_MusicListEntry.header(album));
       for (var i = 0; i < tracks.length; i++) {
         rows.add(_MusicListEntry.track(tracks, i, isFirst: i == 0, isLast: i == tracks.length - 1));

@@ -822,8 +822,8 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
     for (final entry in _metadata.entries) {
       final globalKey = entry.key;
       if (!_ownsDownloadKey(globalKey)) continue;
+      if (_downloads[globalKey]?.status != DownloadStatus.completed || !isLeaf(entry.value)) continue;
       final meta = _metadataStore.applyWatchState(entry.value);
-      if (_downloads[globalKey]?.status != DownloadStatus.completed || !isLeaf(meta)) continue;
       final containerId = containerIdOf(meta);
       if (containerId == null) continue;
       final containerKey = buildGlobalKey(ServerId(meta.serverId!), containerId);
@@ -1154,7 +1154,17 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
   /// track download) and falls back to synthesizing from track fields.
   /// Library identity is inherited from the stamped tracks when the album
   /// metadata lacks it (MediaBrowser album parents carry none).
-  List<MediaItem> get downloadedAlbums {
+  List<MediaItem> get downloadedAlbums => _downloadedAlbums();
+
+  /// Keep the tracks already grouped while building the album headers.
+  /// Re-scanning the whole download store per visible album is quadratic.
+  ({List<MediaItem> albums, Map<String, List<MediaItem>> tracksByAlbum}) get downloadedMusic {
+    final tracksByAlbum = <String, List<MediaItem>>{};
+    final albums = _downloadedAlbums(tracksByAlbum: tracksByAlbum);
+    return (albums: albums, tracksByAlbum: tracksByAlbum);
+  }
+
+  List<MediaItem> _downloadedAlbums({Map<String, List<MediaItem>>? tracksByAlbum}) {
     final list = _downloadedContainers(
       isLeaf: (meta) => meta.kind == MediaKind.track,
       containerIdOf: (meta) => meta.parentId,
@@ -1169,7 +1179,14 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
         thumbPath: meta.parentThumbPath ?? meta.thumbPath,
         serverId: meta.serverId,
       ),
-      finish: _withLibraryFallback,
+      finish: (album, tracks) {
+        final header = _withLibraryFallback(album, tracks);
+        if (tracksByAlbum != null) {
+          tracks.sort(_compareAlbumTracks);
+          tracksByAlbum[header.globalKey] = tracks;
+        }
+        return header;
+      },
     );
     list.sort((a, b) {
       final byArtist = (a.albumArtistTitle ?? '').compareTo(b.albumArtistTitle ?? '');
@@ -1195,12 +1212,14 @@ class DownloadProvider extends ChangeNotifier with DisposableChangeNotifierMixin
         })
         .map((entry) => _metadataStore.applyWatchState(entry.value))
         .toList();
-    tracks.sort((a, b) {
-      final byDisc = (a.discNumber ?? 1).compareTo(b.discNumber ?? 1);
-      if (byDisc != 0) return byDisc;
-      return (a.trackNumber ?? 0).compareTo(b.trackNumber ?? 0);
-    });
+    tracks.sort(_compareAlbumTracks);
     return tracks;
+  }
+
+  static int _compareAlbumTracks(MediaItem a, MediaItem b) {
+    final byDisc = (a.discNumber ?? 1).compareTo(b.discNumber ?? 1);
+    if (byDisc != 0) return byDisc;
+    return (a.trackNumber ?? 0).compareTo(b.trackNumber ?? 0);
   }
 
   /// Get metadata for a specific download

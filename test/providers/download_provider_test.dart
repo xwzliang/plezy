@@ -1521,6 +1521,8 @@ void main() {
       expect(p.isDownloaded('srv:album-1'), isTrue);
       expect(p.downloadedAlbums.map((a) => a.id), ['album-1']);
       expect(p.getDownloadedTracksForAlbum('srv:album-1').map((item) => item.id), ['t2', 't1']);
+      final music = p.downloadedMusic;
+      expect(music.tracksByAlbum[music.albums.single.globalKey]!.map((item) => item.id), ['t2', 't1']);
 
       p.dispose();
     });
@@ -1572,6 +1574,10 @@ void main() {
       expect(p.downloadedAlbums.map((album) => album.globalKey), unorderedEquals(['srv-a:album-1', 'srv-b:album-1']));
       expect(p.getDownloadedEpisodesForShow('srv-a:42').map((item) => item.id), ['e1']);
       expect(p.getDownloadedTracksForAlbum('srv-b:album-1').map((item) => item.id), ['t2']);
+      final music = p.downloadedMusic;
+      expect(music.tracksByAlbum.keys, unorderedEquals(music.albums.map((album) => album.globalKey)));
+      expect(music.tracksByAlbum['srv-a:album-1']!.single.globalKey, 'srv-a:t1');
+      expect(music.tracksByAlbum['srv-b:album-1']!.single.globalKey, 'srv-b:t2');
       // The other server's copy must not inflate this show's queued count.
       expect(p.getProgress('srv-a:42')?.currentFile, '1/1 episodes');
       expect(p.getAggregateProgressForArtist(ServerId('srv-a'), 'artist-1')?.currentFile, '1/1 tracks');
