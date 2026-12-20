@@ -561,6 +561,8 @@ sealed class MediaItem with _$MediaItem {
       fallback = parentThumbPath;
     } else if (kind == MediaKind.episode && mode == EpisodePosterMode.seasonPoster) {
       fallback = grandparentThumbPath ?? thumbPath;
+    } else if (kind == MediaKind.episode && mode == EpisodePosterMode.seriesPoster) {
+      fallback = thumbPath;
     } else if (kind == MediaKind.episode && mode == EpisodePosterMode.episodeThumbnail) {
       fallback = grandparentArtPath ?? artPath ?? grandparentThumbPath;
     } else if (kind == MediaKind.movie || kind == MediaKind.show || kind == MediaKind.season) {

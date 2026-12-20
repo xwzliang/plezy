@@ -1133,8 +1133,7 @@ Widget _buildPosterImage(
     final EpisodePosterMode episodePosterMode =
         episodePosterModeOverride ?? SettingsService.instance.read(SettingsService.episodePosterMode);
     final hideSpoilers = SettingsService.instance.read(SettingsService.hideSpoilers);
-    final shouldBlur =
-        hideSpoilers && item.shouldHideSpoiler && episodePosterMode == EpisodePosterMode.episodeThumbnail;
+    final protectEpisode = hideSpoilers && item.shouldHideSpoiler;
     // Catalog artwork is absolute provider URLs already sized by variant
     // selection, and may sit on a host only this device can reach — a LAN
     // Seerr image proxy (#2800). Load it directly: a fallback server's
@@ -1151,7 +1150,9 @@ Widget _buildPosterImage(
       null => MediaImageHelper.cardImageType(item, episodePosterMode, mixedHubContext: mixedHubContext),
     };
     final defaultPosterUrl = item.posterThumb(mode: episodePosterMode, mixedHubContext: mixedHubContext);
-    final defaultFallbackUrl = item.posterThumbFallback(mode: episodePosterMode, mixedHubContext: mixedHubContext);
+    final fallback = item.posterThumbFallback(mode: episodePosterMode, mixedHubContext: mixedHubContext);
+    // Never reveal an unwatched still because the server's series poster failed.
+    final defaultFallbackUrl = protectEpisode && fallback == item.thumbPath ? null : fallback;
     final targetPx = knownWidth != null && knownWidth.isFinite && knownWidth > 0
         ? MediaImageHelper.artworkTargetPx(context, knownWidth, imageType: imageType)
         : null;
@@ -1213,7 +1214,7 @@ Widget _buildPosterImage(
 
     final missingCover =
         PlatformDetector.isMacDesktop &&
-            (item.isMovie || item.isShow || item.isSeason) &&
+            item.isVideoContent &&
             knownWidth != null &&
             knownHeight != null &&
             knownWidth >= 88 &&
@@ -1236,7 +1237,9 @@ Widget _buildPosterImage(
 
     final image = buildImage(posterUrl, localFilePath: localPosterPath, errorWidget: retryWithFallback());
 
-    if (shouldBlur) {
+    if (protectEpisode &&
+        (episodePosterMode == EpisodePosterMode.episodeThumbnail ||
+            (posterUrl != null && posterUrl == item.thumbPath))) {
       return ClipRect(
         child: ImageFiltered(imageFilter: ImageFilter.blur(sigmaX: 12, sigmaY: 12), child: image),
       );
