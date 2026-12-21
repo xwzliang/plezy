@@ -9,6 +9,9 @@ import '../../../services/sleep_timer_service.dart';
 import '../../../utils/platform_detector.dart';
 import '../../../utils/quality_preset_labels.dart';
 import '../../../i18n/strings.g.dart';
+import '../../../theme/mono_tokens.dart';
+import '../../../widgets/app_icon.dart';
+import '../../../widgets/focusable_list_tile.dart';
 import '../../../widgets/overlay_sheet.dart';
 import '../models/track_controls_state.dart';
 import '../sheets/chapter_sheet.dart';
@@ -26,6 +29,8 @@ class TrackChapterControls extends StatelessWidget {
   final TrackControlsState trackControlsState;
   final Future<void> Function(Duration position)? onSeekRequested;
   final Function(Duration position)? onSeekCompleted;
+  final VoidCallback? onPreviousChapter;
+  final VoidCallback? onNextChapter;
 
   /// List of FocusNodes for the buttons (passed from parent for navigation)
   final List<FocusNode>? focusNodes;
@@ -52,6 +57,8 @@ class TrackChapterControls extends StatelessWidget {
     required this.trackControlsState,
     this.onSeekRequested,
     this.onSeekCompleted,
+    this.onPreviousChapter,
+    this.onNextChapter,
     this.focusNodes,
     this.onFocusChange,
     this.onNavigateLeft,
@@ -157,10 +164,12 @@ class TrackChapterControls extends StatelessWidget {
                   state.audioSyncOffset != 0 ||
                   state.subtitleSyncOffset != 0 ||
                   isShaderActive ||
-                  isZoomActive;
+                  isZoomActive ||
+                  (state.onToggleAlwaysOnTop != null && state.isAlwaysOnTop) ||
+                  state.boxFitMode != 0;
               return _buildTrackButton(
                 buttonIndex: 0,
-                icon: Symbols.tune_rounded,
+                icon: Symbols.settings_rounded,
                 isActive: isActive,
                 checked: isActive,
                 tooltip: t.videoControls.settingsButton,
@@ -171,7 +180,11 @@ class TrackChapterControls extends StatelessWidget {
                   state.onCancelAutoHide?.call();
                   OverlaySheetController.of(context)
                       .show(
-                        builder: (_) => VideoSettingsSheet(player: player, trackControlsState: state),
+                        builder: (sheetContext) => VideoSettingsSheet(
+                          player: player,
+                          trackControlsState: state,
+                          quickActions: _settingsActions(sheetContext, isMobile: isMobile, isDesktop: isDesktop),
+                        ),
                       )
                       .whenComplete(() => state.onStartAutoHide?.call());
                 },
@@ -218,105 +231,6 @@ class TrackChapterControls extends StatelessWidget {
           buttonIndex++;
         }
 
-        if (chapters.isNotEmpty && !hideChaptersAndQueue) {
-          final currentIndex = buttonIndex;
-          buttons.add(
-            _buildTrackButton(
-              buttonIndex: currentIndex,
-              icon: Symbols.bookmarks_rounded,
-              tooltip: t.videoControls.chaptersButton,
-              semanticLabel: t.videoControls.chaptersButton,
-              buttons: buttons,
-              onPressed: () {
-                state.onCancelAutoHide?.call();
-                OverlaySheetController.of(context)
-                    .show(
-                      builder: (_) => ChapterSheet(
-                        player: player,
-                        chapters: chapters,
-                        chaptersLoaded: chaptersLoaded,
-                        canControl: state.canControl,
-                        serverId: state.serverId,
-                        onSeekRequested: onSeekRequested,
-                        onSeekCompleted: onSeekCompleted,
-                      ),
-                    )
-                    .whenComplete(() => state.onStartAutoHide?.call());
-              },
-            ),
-          );
-          buttonIndex++;
-        }
-
-        if (state.showQueueButton && state.onQueueItemSelected != null && !hideChaptersAndQueue) {
-          final currentIndex = buttonIndex;
-          buttons.add(
-            _buildTrackButton(
-              buttonIndex: currentIndex,
-              icon: Symbols.queue_rounded,
-              tooltip: t.videoControls.queue,
-              semanticLabel: t.videoControls.queue,
-              buttons: buttons,
-              onPressed: () {
-                state.onCancelAutoHide?.call();
-                OverlaySheetController.of(context)
-                    .show(builder: (_) => QueueSheet(onItemSelected: state.onQueueItemSelected!))
-                    .whenComplete(() => state.onStartAutoHide?.call());
-              },
-            ),
-          );
-          buttonIndex++;
-        }
-
-        if (state.onTogglePIPMode != null) {
-          final currentIndex = buttonIndex;
-          buttons.add(
-            _buildTrackButton(
-              buttonIndex: currentIndex,
-              icon: Symbols.picture_in_picture_alt_rounded,
-              tooltip: t.videoControls.pipButton,
-              semanticLabel: t.videoControls.pipButton,
-              buttons: buttons,
-              onPressed: state.onTogglePIPMode,
-            ),
-          );
-          buttonIndex++;
-        }
-
-        // BoxFit mode button
-        if (state.onCycleBoxFitMode != null) {
-          final currentIndex = buttonIndex;
-          buttons.add(
-            _buildTrackButton(
-              buttonIndex: currentIndex,
-              icon: _getBoxFitIcon(state.boxFitMode),
-              tooltip: _getBoxFitTooltip(state.boxFitMode),
-              semanticLabel: t.videoControls.aspectRatioButton,
-              semanticValue: _getBoxFitTooltip(state.boxFitMode),
-              buttons: buttons,
-              onPressed: state.onCycleBoxFitMode,
-            ),
-          );
-          buttonIndex++;
-        }
-
-        // Rotation lock button (mobile only, not on TV since screens don't rotate)
-        if (isMobile && !PlatformDetector.isTV()) {
-          final currentIndex = buttonIndex;
-          buttons.add(
-            _buildTrackButton(
-              buttonIndex: currentIndex,
-              icon: state.isRotationLocked ? Symbols.screen_lock_rotation_rounded : Symbols.screen_rotation_rounded,
-              tooltip: state.isRotationLocked ? t.videoControls.unlockRotation : t.videoControls.lockRotation,
-              semanticLabel: t.videoControls.rotationLockButton,
-              checked: state.isRotationLocked,
-              buttons: buttons,
-              onPressed: state.onToggleRotationLock,
-            ),
-          );
-          buttonIndex++;
-        }
-
         // Screen lock button (mobile only, not on TV)
         if (isMobile && !PlatformDetector.isTV()) {
           final currentIndex = buttonIndex;
@@ -328,24 +242,6 @@ class TrackChapterControls extends StatelessWidget {
               semanticLabel: t.videoControls.screenLockButton,
               buttons: buttons,
               onPressed: state.onToggleScreenLock,
-            ),
-          );
-          buttonIndex++;
-        }
-
-        // Always on top button (desktop only, not TV)
-        if (isDesktop && state.onToggleAlwaysOnTop != null) {
-          final currentIndex = buttonIndex;
-          buttons.add(
-            _buildTrackButton(
-              buttonIndex: currentIndex,
-              icon: Symbols.layers_rounded,
-              tooltip: t.videoControls.alwaysOnTopButton,
-              semanticLabel: t.videoControls.alwaysOnTopButton,
-              isActive: state.isAlwaysOnTop,
-              checked: state.isAlwaysOnTop,
-              buttons: buttons,
-              onPressed: state.onToggleAlwaysOnTop,
             ),
           );
           buttonIndex++;
@@ -374,6 +270,115 @@ class TrackChapterControls extends StatelessWidget {
         );
       },
     );
+  }
+
+  List<Widget> _settingsActions(BuildContext context, {required bool isMobile, required bool isDesktop}) {
+    final state = trackControlsState;
+    final sheet = OverlaySheetController.of(context);
+    final muted = tokens(context).textMuted;
+    Widget icon(IconData symbol) => AppIcon(symbol, fill: 1, color: muted);
+
+    VoidCallback apply(VoidCallback action) => () {
+      sheet.close();
+      action();
+    };
+
+    Widget toggle(IconData symbol, String title, bool value, VoidCallback action) {
+      final onToggle = apply(action);
+      return FocusableListTile(
+        leading: icon(symbol),
+        title: Text(title),
+        trailing: Switch(value: value, onChanged: (_) => onToggle()),
+        onTap: onToggle,
+      );
+    }
+
+    return [
+      if (chapters.isNotEmpty && !hideChaptersAndQueue)
+        FocusableListTile(
+          leading: icon(Symbols.bookmarks_rounded),
+          title: Text(t.videoControls.chaptersButton),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onPreviousChapter != null)
+                IconButton(
+                  tooltip: t.videoControls.previousChapterButton,
+                  icon: icon(Symbols.fast_rewind_rounded),
+                  onPressed: apply(onPreviousChapter!),
+                ),
+              if (onNextChapter != null)
+                IconButton(
+                  tooltip: t.videoControls.nextChapterButton,
+                  icon: icon(Symbols.fast_forward_rounded),
+                  onPressed: apply(onNextChapter!),
+                ),
+              icon(Symbols.chevron_right_rounded),
+            ],
+          ),
+          onTap: () => sheet.push<void>(
+            builder: (_) => ChapterSheet(
+              onBack: sheet.pop,
+              player: player,
+              chapters: chapters,
+              chaptersLoaded: chaptersLoaded,
+              canControl: state.canControl,
+              serverId: state.serverId,
+              onSeekRequested: onSeekRequested,
+              onSeekCompleted: onSeekCompleted,
+            ),
+          ),
+        ),
+      if (state.showQueueButton && state.onQueueItemSelected != null && !hideChaptersAndQueue)
+        FocusableListTile(
+          leading: icon(Symbols.queue_rounded),
+          title: Text(t.videoControls.queue),
+          trailing: icon(Symbols.chevron_right_rounded),
+          onTap: () => sheet.push<void>(
+            builder: (_) => QueueSheet(onBack: sheet.pop, onItemSelected: state.onQueueItemSelected!),
+          ),
+        ),
+      if (state.onCycleBoxFitMode != null)
+        FocusableListTile(
+          leading: icon(_getBoxFitIcon(state.boxFitMode)),
+          title: Text(t.videoControls.aspectRatioButton),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  _getBoxFitTooltip(state.boxFitMode),
+                  style: TextStyle(color: muted),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              icon(Symbols.sync_rounded),
+            ],
+          ),
+          onTap: apply(state.onCycleBoxFitMode!),
+        ),
+      if (state.onTogglePIPMode != null)
+        FocusableListTile(
+          leading: icon(Symbols.picture_in_picture_alt_rounded),
+          title: Text(t.videoControls.pipButton),
+          onTap: apply(state.onTogglePIPMode!),
+        ),
+      if (isDesktop && state.onToggleAlwaysOnTop != null)
+        toggle(
+          Symbols.layers_rounded,
+          t.videoControls.alwaysOnTopButton,
+          state.isAlwaysOnTop,
+          state.onToggleAlwaysOnTop!,
+        ),
+      if (isMobile && state.onToggleRotationLock != null)
+        toggle(
+          state.isRotationLocked ? Symbols.screen_lock_rotation_rounded : Symbols.screen_rotation_rounded,
+          t.videoControls.rotationLockButton,
+          state.isRotationLocked,
+          state.onToggleRotationLock!,
+        ),
+    ];
   }
 
   String? _versionQualitySemanticValue() {

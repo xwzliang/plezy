@@ -173,6 +173,9 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
   bool get _isLive => _trackControlsState.isLive;
   bool get _macDock => PlatformDetector.isMacDesktop && !widget.useDpadNavigation && !_isLive;
 
+  bool get _showChapterSteps => widget.useDpadNavigation || PlatformDetector.isTV();
+  bool get _showItemSteps => _showChapterSteps || widget.onPrevious != null || widget.onNext != null;
+
   late final FocusNode _prevItemFocusNode;
   late final FocusNode _prevChapterFocusNode;
   late final FocusNode _skipBackFocusNode;
@@ -492,10 +495,12 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
 
   /// Handle key events for volume control navigation
   KeyEventResult _handleVolumeKeyEvent(FocusNode _, KeyEvent event) {
-    if (_macDock) return _handleDirectionalNavigation(event, rightTarget: _prevItemFocusNode);
+    if (_macDock) {
+      return _handleDirectionalNavigation(event, rightTarget: _showItemSteps ? _prevItemFocusNode : _skipBackFocusNode);
+    }
     return _handleDirectionalNavigation(
       event,
-      leftTarget: _nextItemFocusNode,
+      leftTarget: _showItemSteps ? _nextItemFocusNode : _skipForwardFocusNode,
       rightTarget: _trackControlFocusNodes.isNotEmpty ? _trackControlFocusNodes.first : null,
     );
   }
@@ -773,19 +778,20 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
     ];
     final transport = <Widget>[
       if (!_isLive) ...[
-        Opacity(
-          opacity: _canControl ? 1.0 : 0.5,
-          child: _buildFocusableButton(
-            focusNode: _prevItemFocusNode,
-            index: 0,
-            icon: Symbols.skip_previous_rounded,
-            color: widget.onPrevious != null && _canControl ? Colors.white : Colors.white54,
-            onPressed: _canControl ? widget.onPrevious : null,
-            semanticLabel: t.videoControls.previousButton,
+        if (_showItemSteps)
+          Opacity(
+            opacity: _canControl ? 1.0 : 0.5,
+            child: _buildFocusableButton(
+              focusNode: _prevItemFocusNode,
+              index: 0,
+              icon: Symbols.skip_previous_rounded,
+              color: widget.onPrevious != null && _canControl ? Colors.white : Colors.white54,
+              onPressed: _canControl ? widget.onPrevious : null,
+              semanticLabel: t.videoControls.previousButton,
+            ),
           ),
-        ),
         // Previous chapter
-        if (!macDock || widget.chapters.isNotEmpty)
+        if (_showChapterSteps)
           StreamBuilder<String?>(
             stream: _previousChapterLabelStream,
             initialData: _getPreviousChapterLabel(widget.player.state.position),
@@ -850,7 +856,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
       ],
       if (!_isLive) ...[
         // Next chapter
-        if (!macDock || widget.chapters.isNotEmpty)
+        if (_showChapterSteps)
           StreamBuilder<String?>(
             stream: _nextChapterLabelStream,
             initialData: _getNextChapterLabel(widget.player.state.position),
@@ -870,17 +876,18 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
             },
           ),
         // Next item
-        Opacity(
-          opacity: _canControl ? 1.0 : 0.5,
-          child: _buildFocusableButton(
-            focusNode: _nextItemFocusNode,
-            index: 6,
-            icon: Symbols.skip_next_rounded,
-            color: widget.onNext != null && _canControl ? Colors.white : Colors.white54,
-            onPressed: _canControl ? widget.onNext : null,
-            semanticLabel: t.videoControls.nextButton,
+        if (_showItemSteps)
+          Opacity(
+            opacity: _canControl ? 1.0 : 0.5,
+            child: _buildFocusableButton(
+              focusNode: _nextItemFocusNode,
+              index: 6,
+              icon: Symbols.skip_next_rounded,
+              color: widget.onNext != null && _canControl ? Colors.white : Colors.white54,
+              onPressed: _canControl ? widget.onNext : null,
+              semanticLabel: t.videoControls.nextButton,
+            ),
           ),
-        ),
       ],
     ];
     final volume = VolumeControl(
@@ -898,6 +905,8 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
       trackControlsState: _trackControlsState,
       onSeekRequested: widget.onSeekRequested,
       onSeekCompleted: widget.onSeekCompleted,
+      onPreviousChapter: _showChapterSteps || !canInteract ? null : widget.onSeekToPreviousChapter,
+      onNextChapter: _showChapterSteps || !canInteract ? null : widget.onSeekToNextChapter,
       focusNodes: _trackControlFocusNodes,
       onFocusChange: _onFocusChange,
       onNavigateLeft: navigateFromTrackToVolume,
@@ -985,7 +994,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
         padding: EdgeInsets.fromLTRB(16, 0, 16, bottom),
         child: Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: widget.chapters.isEmpty ? 640 : 720),
+            constraints: const BoxConstraints(maxWidth: 640),
             child: _absorbMissedClicks(
               InfuseGlass(
                 borderRadius: BorderRadius.circular(16),

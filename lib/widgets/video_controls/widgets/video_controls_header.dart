@@ -95,7 +95,7 @@ class VideoControlsHeader extends StatelessWidget {
 
   Widget _seriesButton(BuildContext context) {
     final label = t.mediaMenu.goToSeries;
-    const icon = AppIcon(Symbols.tv_rounded, size: 20, color: Colors.white);
+    const icon = AppIcon(Symbols.tv_rounded, size: 20, fill: 0, weight: 500, color: Colors.white);
     // Leave space for mobile track controls and the episode title.
     if (trailing != null || MediaQuery.sizeOf(context).width < 640) {
       return IconButton(tooltip: label, onPressed: onGoToSeries, icon: icon);

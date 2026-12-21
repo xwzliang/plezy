@@ -25,9 +25,10 @@ const _kThumbHeight = 34.0;
 
 /// Bottom sheet for viewing and navigating the play queue
 class QueueSheet extends StatefulWidget {
+  final VoidCallback? onBack;
   final Function(MediaItem) onItemSelected;
 
-  const QueueSheet({super.key, required this.onItemSelected});
+  const QueueSheet({super.key, this.onBack, required this.onItemSelected});
 
   @override
   State<QueueSheet> createState() => _QueueSheetState();
@@ -104,7 +105,12 @@ class _QueueSheetState extends State<QueueSheet> {
             );
           }
 
-          return BaseVideoControlSheet(title: t.videoControls.queue, icon: Symbols.queue_rounded, child: content);
+          return BaseVideoControlSheet(
+            onBack: widget.onBack,
+            title: t.videoControls.queue,
+            icon: Symbols.queue_rounded,
+            child: content,
+          );
         },
       ),
     );

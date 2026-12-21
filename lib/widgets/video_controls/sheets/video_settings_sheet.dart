@@ -349,11 +349,15 @@ class VideoSettingsSheet extends StatefulWidget {
   /// auto-hide) is read straight off it.
   final TrackControlsState trackControlsState;
 
+  /// Contextual actions provided by the player's toolbar.
+  final List<Widget> quickActions;
+
   const VideoSettingsSheet({
     super.key,
     required this.player,
     this.supportsHdrControl,
     required this.trackControlsState,
+    this.quickActions = const [],
   });
 
   @override
@@ -817,6 +821,7 @@ class _VideoSettingsSheetState extends State<VideoSettingsSheet> {
     return ListView(
       shrinkWrap: true,
       children: [
+        if (widget.quickActions.isNotEmpty) ...[...widget.quickActions, const Divider(height: 12)],
         // Playback Speed - hidden for live TV and when user cannot control playback
         if (_state.canControl && !_state.isLive)
           StreamBuilder<double>(

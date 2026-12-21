@@ -173,8 +173,7 @@ void main() {
       'just above the seek bar': Offset(slider.center.dx, slider.top - 3),
       'just below the seek bar': Offset(slider.center.dx, slider.bottom + 3),
       'the elapsed timestamp': elapsed.center,
-      // No chapters, so this button is disabled.
-      'the disabled next-chapter button': buttonRect(tester, Symbols.fast_forward_rounded).center,
+      'the empty space after transport': Offset(playPause.right + 100, playPause.center.dy),
       'the space beside the volume control': Offset(volumeControl.left - 10, playPause.center.dy),
       'the padding under the buttons': Offset(playPause.center.dx, surface.height - 4),
       'the top bar beside the title': Offset(header.center.dx + 200, header.center.dy),
@@ -186,6 +185,9 @@ void main() {
   testWidgets('a click that misses the bar controls does not toggle playback', (tester) async {
     await pumpControls(tester, clickTogglesPlayback: true);
 
+    // A standalone movie without chapters shouldn't show disabled skip buttons.
+    expect(find.byIcon(Symbols.fast_forward_rounded), findsNothing);
+    expect(find.byIcon(Symbols.skip_next_rounded), findsNothing);
     for (final MapEntry(key: target, value: position) in missedClicks(tester).entries) {
       await click(tester, position);
       expect(playPauseRequests, 0, reason: 'a click on $target toggled playback');

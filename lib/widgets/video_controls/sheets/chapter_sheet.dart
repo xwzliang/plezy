@@ -23,6 +23,7 @@ import '../../optimized_media_image.dart';
 
 /// Bottom sheet for selecting chapters
 class ChapterSheet extends StatefulWidget {
+  final VoidCallback? onBack;
   final Player player;
   final List<MediaChapter> chapters;
   final bool chaptersLoaded;
@@ -33,6 +34,7 @@ class ChapterSheet extends StatefulWidget {
 
   const ChapterSheet({
     super.key,
+    this.onBack,
     required this.player,
     required this.chapters,
     required this.chaptersLoaded,
@@ -172,7 +174,12 @@ class _ChapterSheetState extends State<ChapterSheet> {
           );
         }
 
-        return BaseVideoControlSheet(title: t.videoControls.chapters, icon: Symbols.bookmarks_rounded, child: content);
+        return BaseVideoControlSheet(
+          onBack: widget.onBack,
+          title: t.videoControls.chapters,
+          icon: Symbols.bookmarks_rounded,
+          child: content,
+        );
       },
     );
   }

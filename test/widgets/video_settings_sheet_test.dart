@@ -9,6 +9,7 @@ import 'package:plezy/media/ids.dart';
 import 'package:plezy/media/media_backend.dart';
 import 'package:plezy/media/media_file_info.dart';
 import 'package:plezy/media/media_item.dart';
+import 'package:plezy/media/media_source_info.dart';
 import 'package:plezy/media/media_server_client.dart';
 import 'package:plezy/models/audio_channel_limit.dart';
 import 'package:plezy/mpv/models.dart';
@@ -17,6 +18,7 @@ import 'package:plezy/mpv/player/player_native.dart';
 import 'package:plezy/mpv/player/player_state.dart';
 import 'package:plezy/mpv/player/player_streams.dart';
 import 'package:plezy/providers/multi_server_provider.dart';
+import 'package:plezy/providers/playback_state_provider.dart';
 import 'package:plezy/screens/settings/subtitle_styling_screen.dart';
 import 'package:plezy/services/base_shared_preferences_service.dart';
 import 'package:plezy/services/multi_server_manager.dart';
@@ -25,6 +27,8 @@ import 'package:plezy/services/sleep_timer_service.dart';
 import 'package:plezy/widgets/overlay_sheet.dart';
 import 'package:plezy/widgets/video_controls/models/track_controls_state.dart';
 import 'package:plezy/widgets/video_controls/sheets/video_settings_sheet.dart';
+import 'package:plezy/widgets/video_controls/video_control_button.dart';
+import 'package:plezy/widgets/video_controls/widgets/track_chapter_controls.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -53,6 +57,76 @@ void main() {
   tearDown(() {
     SleepTimerService().cancelTimer();
     LocaleSettings.setLocaleSync(AppLocale.en);
+  });
+
+  testWidgets('the gear opens chapters and queue and applies display actions once', (tester) async {
+    final player = _FakeSettingsPlayer();
+    final playback = PlaybackStateProvider();
+    addTearDown(player.dispose);
+    addTearDown(playback.dispose);
+    final actions = <String>[];
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: playback,
+        child: MaterialApp(
+          theme: ThemeData(platform: TargetPlatform.macOS, extensions: const [testMonoTokensAnimated]),
+          home: OverlaySheetHost(
+            child: Scaffold(
+              body: Center(
+                child: TrackChapterControls(
+                  player: player,
+                  chapters: [MediaChapter(id: 1, title: 'Opening scene', startTimeOffset: 0)],
+                  chaptersLoaded: true,
+                  onNextChapter: () => actions.add('next'),
+                  onPreviousChapter: () => actions.add('previous'),
+                  trackControlsState: TrackControlsState(
+                    canControl: true,
+                    showQueueButton: true,
+                    isRotationLocked: true,
+                    onQueueItemSelected: (_) {},
+                    onCycleBoxFitMode: () => actions.add('fit'),
+                    onTogglePIPMode: () => actions.add('pip'),
+                    onCancelAutoHide: () => actions.add('hold'),
+                    onStartAutoHide: () => actions.add('resume'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Future<void> tap(Finder target) async {
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    final labels = t.videoControls;
+    expect(find.byTooltip(labels.tracksButton), findsOneWidget);
+    for (final label in [labels.chaptersButton, labels.queue, labels.letterbox, labels.pipButton]) {
+      expect(find.byTooltip(label), findsNothing);
+    }
+    final gear = find.byTooltip(labels.settingsButton);
+    final settingsButton = find.ancestor(of: gear, matching: find.byType(VideoControlButton));
+    expect(tester.widget<VideoControlButton>(settingsButton).isActive, isFalse);
+    await tap(gear);
+    expect(find.text(labels.letterbox), findsOneWidget);
+    await tap(find.text(labels.chaptersButton));
+    expect(find.text('Opening scene'), findsOneWidget);
+    await tap(find.byIcon(Symbols.arrow_back_rounded));
+    await tap(find.text(labels.queue));
+    expect(find.text(labels.noQueueItems), findsOneWidget);
+    await tap(find.byIcon(Symbols.arrow_back_rounded));
+    expect(actions, ['hold']);
+    await tap(find.byTooltip(labels.nextChapterButton));
+    expect(actions, ['hold', 'next', 'resume']);
+    await tap(gear);
+    await tap(find.text(labels.aspectRatioButton));
+    await tap(gear);
+    await tap(find.text(labels.pipButton));
+    expect(actions, ['hold', 'next', 'resume', 'hold', 'fit', 'resume', 'hold', 'pip', 'resume']);
+    expect(find.byType(VideoSettingsSheet), findsNothing);
   });
 
   testWidgets('keeps audio passthrough out of the in-player sheet', (tester) async {
