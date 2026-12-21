@@ -106,6 +106,10 @@ class Translations$fileSources$zh extends Translations$fileSources$en {
 	@override String get browse => '无需服务器，直接浏览文件';
 	@override String get noServers => '尚未添加媒体服务器。你仍可浏览文件和网络共享。';
 	@override String get files => '文件';
+	@override String get addFiles => '添加文件';
+	@override String get sourceType => '来源类型';
+	@override String get nameAscending => '名称（升序）';
+	@override String get nameDescending => '名称（降序）';
 	@override String get servers => '媒体服务器';
 	@override String get network => '网络共享';
 	@override String get device => '此设备上';
@@ -3421,6 +3425,10 @@ extension on TranslationsZh {
 			'fileSources.browse' => '无需服务器，直接浏览文件',
 			'fileSources.noServers' => '尚未添加媒体服务器。你仍可浏览文件和网络共享。',
 			'fileSources.files' => '文件',
+			'fileSources.addFiles' => '添加文件',
+			'fileSources.sourceType' => '来源类型',
+			'fileSources.nameAscending' => '名称（升序）',
+			'fileSources.nameDescending' => '名称（降序）',
 			'fileSources.servers' => '媒体服务器',
 			'fileSources.network' => '网络共享',
 			'fileSources.device' => '此设备上',
@@ -3926,12 +3934,12 @@ extension on TranslationsZh {
 			'settings.rememberPlayerChangesDescription' => '播放期间所做的更改保存并重新应用的位置',
 			'settings.scopePlaybackSpeed' => '播放速度',
 			'settings.scopeShaderPreset' => '着色器预设',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scopeAspectRatio' => '宽高比',
 			'settings.scopeZoom' => '缩放',
 			'settings.scopeSyncOffsets' => '音频和字幕同步',
 			'settings.playerScopeOff' => '不保存',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerScopeGlobal' => '所有位置',
 			'settings.playerScopeLibrary' => '按媒体库',
 			'settings.playerScopeTitle' => '按剧集或电影',
@@ -4440,12 +4448,12 @@ extension on TranslationsZh {
 			'profiles.plexHomeAccount' => 'Plex Home 账户',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Plex 账户：${account}',
 			'profiles.plexAccountUserChip' => ({required Object account, required Object user}) => '${account} 账户下的 ${user}',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.connectionDefault' => '默认',
 			'profiles.connectionAs' => ({required Object displayName}) => '以 ${displayName} 身份',
 			'profiles.makeDefault' => '设为默认',
 			'profiles.removeConnection' => '移除',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.profileRenamed' => '用户资料已重命名。',
 			'profiles.borrowAddTo' => ({required Object displayName}) => '添加到 ${displayName}',
 			'profiles.borrowExplain' => '使用另一个用户资料的连接。受 PIN 保护的用户资料需要输入 PIN。',
@@ -4954,12 +4962,12 @@ extension on TranslationsZh {
 			'liveTv.deleteRule' => '删除规则',
 			'liveTv.deleteRuleTitle' => '删除录制规则？',
 			'liveTv.deleteRuleMessage' => ({required Object title}) => '今后将不再录制 ${title} 的剧集。',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordingScheduled' => '录制已安排',
 			'liveTv.alreadyScheduled' => '此节目已安排录制',
 			'liveTv.dvrAdminRequired' => 'DVR 设置需要管理员账户',
 			'liveTv.recordingFailed' => '无法安排录制',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.recordingTargetMissing' => '无法确定录制库',
 			'liveTv.recordNotAvailable' => '此节目无法录制',
 			'liveTv.recordingCancelled' => '录制已取消',
@@ -5468,12 +5476,12 @@ extension on TranslationsZh {
 			'performanceOverlay.pixelFormat' => '像素格式',
 			'performanceOverlay.hwFormat' => '硬件格式',
 			'performanceOverlay.matrix' => '矩阵',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.primaries' => '基色',
 			'performanceOverlay.transfer' => '传递特性',
 			'performanceOverlay.renderFps' => '渲染 FPS',
 			'performanceOverlay.displayFps' => '显示 FPS',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.avSync' => 'A/V 同步',
 			'performanceOverlay.dropped' => '丢帧',
 			'performanceOverlay.dvRpus' => 'DV RPU',

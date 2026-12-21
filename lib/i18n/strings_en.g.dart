@@ -115,6 +115,18 @@ class Translations$fileSources$en {
 	/// en: 'Files'
 	String get files => 'Files';
 
+	/// en: 'Add Files'
+	String get addFiles => 'Add Files';
+
+	/// en: 'Source type'
+	String get sourceType => 'Source type';
+
+	/// en: 'Name (A–Z)'
+	String get nameAscending => 'Name (A–Z)';
+
+	/// en: 'Name (Z–A)'
+	String get nameDescending => 'Name (Z–A)';
+
 	/// en: 'Media servers'
 	String get servers => 'Media servers';
 
@@ -8201,6 +8213,10 @@ extension on Translations {
 			'fileSources.browse' => 'Browse files without a server',
 			'fileSources.noServers' => 'No media servers added. You can still browse files and network shares.',
 			'fileSources.files' => 'Files',
+			'fileSources.addFiles' => 'Add Files',
+			'fileSources.sourceType' => 'Source type',
+			'fileSources.nameAscending' => 'Name (A–Z)',
+			'fileSources.nameDescending' => 'Name (Z–A)',
 			'fileSources.servers' => 'Media servers',
 			'fileSources.network' => 'Network shares',
 			'fileSources.device' => 'On this device',
@@ -8706,12 +8722,12 @@ extension on Translations {
 			'settings.rememberPlayerChangesDescription' => 'Where a change made during playback is saved and reapplied from',
 			'settings.scopePlaybackSpeed' => 'Playback Speed',
 			'settings.scopeShaderPreset' => 'Shader Preset',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scopeAspectRatio' => 'Aspect Ratio',
 			'settings.scopeZoom' => 'Zoom',
 			'settings.scopeSyncOffsets' => 'Audio & Subtitle Sync',
 			'settings.playerScopeOff' => 'Don\'t save',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerScopeGlobal' => 'Everywhere',
 			'settings.playerScopeLibrary' => 'Per library',
 			'settings.playerScopeTitle' => 'Per show or movie',
@@ -9220,12 +9236,12 @@ extension on Translations {
 			'profiles.add' => 'Add',
 			'profiles.deleteProfileButton' => 'Delete profile',
 			'profiles.noConnectionsHint' => 'No connections — add one to use this profile.',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.noConnections' => 'No connections',
 			'profiles.plexHomeAccount' => 'Plex Home account',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Plex account: ${account}',
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} via ${account}',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.connectionDefault' => 'Default',
 			'profiles.connectionAs' => ({required Object displayName}) => 'as ${displayName}',
 			'profiles.makeDefault' => 'Make default',
@@ -9734,12 +9750,12 @@ extension on Translations {
 			'liveTv.saveTo' => 'Save to',
 			'liveTv.recordings' => 'Recordings',
 			'liveTv.scheduledRecordings' => 'Scheduled',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordingRules' => 'Recording Rules',
 			'liveTv.noScheduledRecordings' => 'Nothing scheduled to record',
 			'liveTv.manageRecording' => 'Manage recording',
 			'liveTv.cancelRecording' => 'Cancel recording',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.cancelRecordingTitle' => 'Cancel this recording?',
 			'liveTv.cancelRecordingMessage' => ({required Object title}) => '${title} will no longer be recorded.',
 			'liveTv.deleteRule' => 'Delete rule',
@@ -10248,12 +10264,12 @@ extension on Translations {
 			'performanceOverlay.dvRouteDecoder' => 'Dolby Vision decoder',
 			'performanceOverlay.dvRouteDecoderP81' => 'Dolby Vision decoder (P7→8.1)',
 			'performanceOverlay.dvRouteBaseLayer' => 'Base layer',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.dvRouteBaseLayerHdr10' => 'HDR10 base layer',
 			'performanceOverlay.dvRouteBaseLayerHlg' => 'HLG base layer',
 			'performanceOverlay.dvRouteBaseLayerSdr' => 'SDR base layer',
 			'performanceOverlay.dvRouteReshaped' => 'RPU reshaped (gpu-next)',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.p7Conversion' => 'P7 Conv',
 			'performanceOverlay.sampleRate' => 'Sample Rate',
 			'performanceOverlay.pixelFormat' => 'Pixel Fmt',

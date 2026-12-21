@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../i18n/strings.g.dart';
+import '../../media/media_backend.dart';
 import '../../mixins/controller_disposer_mixin.dart';
 import '../../models/plex/plex_home_user.dart';
 import '../../profiles/active_profile_binder.dart';
@@ -18,7 +19,6 @@ import '../../profiles/profile_connection.dart';
 import '../../profiles/profile_connection_registry.dart';
 import '../../profiles/profile_merge.dart';
 import '../../profiles/profile_registry.dart';
-import '../../providers/multi_server_provider.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../focus/focusable_button.dart';
 import '../../widgets/app_icon.dart';
@@ -268,10 +268,22 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
   }
 }
 
+/// Shared presentation data keeps account actions and Plex Home ownership
+/// rules identical in profile settings and Files.
+typedef ProfileConnectionItem = ({
+  String id,
+  String name,
+  MediaBackend backend,
+  Set<String> serverIds,
+  String? subtitle,
+  List<AppMenuEntry<String>> actions,
+  ValueChanged<String> onSelected,
+});
+
 class ProfileConnections extends StatefulWidget {
   final Profile profile;
-  final bool showStatus;
-  const ProfileConnections({super.key, required this.profile, this.showStatus = false});
+  final Widget Function(List<ProfileConnectionItem> items)? builder;
+  const ProfileConnections({super.key, required this.profile, this.builder});
 
   @override
   State<ProfileConnections> createState() => _ProfileConnectionsState();
@@ -404,38 +416,6 @@ class _ProfileConnectionsState extends State<ProfileConnections> {
     final theme = Theme.of(context);
     final profile = widget.profile;
     final pcRegistry = context.read<ProfileConnectionRegistry>();
-    final online = widget.showStatus ? context.watch<MultiServerProvider>().onlineServerIds.toSet() : null;
-
-    Widget title(Connection connection) {
-      if (online == null) return Text(connection.displayLabel);
-      final connected = _serverIdsForConnection(connection).any(online.contains);
-      return Wrap(
-        spacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(connection.displayLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppIcon(
-                Symbols.circle_rounded,
-                fill: 1,
-                size: 8,
-                color: connected ? Colors.green : theme.colorScheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  connected ? t.watchTogether.connected : t.watchTogether.disconnected,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-        ],
-      );
-    }
-
     return StreamBuilder<List<ProfileConnection>>(
       stream: _pcsStream,
       builder: (context, snapshot) {
@@ -463,68 +443,72 @@ class _ProfileConnectionsState extends State<ProfileConnections> {
                 // it isn't shown for locals.
                 final parentConn = profile.isPlexHome ? byId[profile.parentConnectionId] : null;
                 final visiblePcs = visibleProfileConnections(profile, pcs);
-                if (visiblePcs.isEmpty && parentConn == null) {
+                final items = <ProfileConnectionItem>[
+                  if (parentConn != null)
+                    (
+                      id: parentConn.id,
+                      name: parentConn.displayLabel,
+                      backend: parentConn.backend,
+                      serverIds: _serverIdsForConnection(parentConn),
+                      subtitle: t.profiles.plexHomeAccount,
+                      actions: [
+                        AppMenuItem(value: 'reauth', label: t.connections.signInAgain),
+                        AppMenuItem(value: 'sign_out', label: t.profiles.signOut),
+                      ],
+                      onSelected: (value) {
+                        if (value == 'reauth') _reconnectPlex();
+                        if (value == 'sign_out') unawaited(_signOutParentAccount(parentConn));
+                      },
+                    ),
+                  for (final pc in visiblePcs)
+                    if (byId[pc.connectionId] case final conn?)
+                      (
+                        id: conn.id,
+                        name: conn.displayLabel,
+                        backend: conn.backend,
+                        serverIds: _serverIdsForConnection(conn),
+                        subtitle: _ConnectionSubtitle.build(conn: conn, pc: pc, homeCache: homeCache),
+                        actions: [
+                          if (!pc.isDefault) AppMenuItem(value: 'default', label: t.profiles.makeDefault),
+                          if (conn is PlexAccountConnection)
+                            AppMenuItem(value: 'reauth', label: t.connections.signInAgain),
+                          if (conn is JellyfinConnection) AppMenuItem(value: 'edit', label: t.common.edit),
+                          AppMenuItem(value: 'remove', label: t.profiles.removeConnection),
+                        ],
+                        onSelected: (value) {
+                          if (value == 'reauth') _reconnectPlex();
+                          if (value == 'default') {
+                            unawaited(pcRegistry.setDefault(profile.id, pc.connectionId));
+                          } else if (value == 'edit') {
+                            unawaited(_editConnection(conn));
+                          } else if (value == 'remove') {
+                            unawaited(_removeConnection(pc, conn));
+                          }
+                        },
+                      ),
+                ];
+                if (widget.builder case final builder?) return builder(items);
+                if (items.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      widget.showStatus ? t.fileSources.noServers : t.profiles.noConnectionsHint,
-                      style: theme.textTheme.bodySmall,
-                    ),
+                    child: Text(t.profiles.noConnectionsHint, style: theme.textTheme.bodySmall),
                   );
                 }
-                // The screen already pads its content; SettingsGroup supplies
-                // the M3E connected-group card geometry.
                 return SettingsGroup(
                   margin: EdgeInsets.zero,
                   children: [
-                    if (parentConn != null)
+                    for (final item in items)
                       ListTile(
-                        leading: BackendBadge(backend: parentConn.backend, size: 24),
-                        title: title(parentConn),
-                        subtitle: Text(t.profiles.plexHomeAccount),
+                        leading: BackendBadge(backend: item.backend, size: 24),
+                        title: Text(item.name),
+                        subtitle: item.subtitle == null ? null : Text(item.subtitle!),
                         trailing: FocusablePopupMenuButton<String>(
                           icon: const AppIcon(Symbols.more_vert_rounded, fill: 1),
                           tooltip: t.profiles.manage,
-                          onSelected: (value) {
-                            if (value == 'reauth') _reconnectPlex();
-                            if (value == 'sign_out') {
-                              unawaited(_signOutParentAccount(parentConn));
-                            }
-                          },
-                          itemBuilder: (_) => [
-                            AppMenuItem(value: 'reauth', label: t.connections.signInAgain),
-                            AppMenuItem(value: 'sign_out', label: t.profiles.signOut),
-                          ],
+                          onSelected: item.onSelected,
+                          itemBuilder: (_) => item.actions,
                         ),
                       ),
-                    for (final pc in visiblePcs)
-                      if (byId[pc.connectionId] case final conn?)
-                        ListTile(
-                          leading: BackendBadge(backend: conn.backend, size: 24),
-                          title: title(conn),
-                          subtitle: _ConnectionSubtitle.build(conn: conn, pc: pc, homeCache: homeCache, theme: theme),
-                          trailing: FocusablePopupMenuButton<String>(
-                            icon: const AppIcon(Symbols.more_vert_rounded, fill: 1),
-                            tooltip: t.profiles.manage,
-                            onSelected: (value) {
-                              if (value == 'reauth') _reconnectPlex();
-                              if (value == 'default') {
-                                unawaited(pcRegistry.setDefault(profile.id, pc.connectionId));
-                              } else if (value == 'edit') {
-                                unawaited(_editConnection(conn));
-                              } else if (value == 'remove') {
-                                unawaited(_removeConnection(pc, conn));
-                              }
-                            },
-                            itemBuilder: (_) => [
-                              if (!pc.isDefault) AppMenuItem(value: 'default', label: t.profiles.makeDefault),
-                              if (conn is PlexAccountConnection)
-                                AppMenuItem(value: 'reauth', label: t.connections.signInAgain),
-                              if (conn is JellyfinConnection) AppMenuItem(value: 'edit', label: t.common.edit),
-                              AppMenuItem(value: 'remove', label: t.profiles.removeConnection),
-                            ],
-                          ),
-                        ),
                   ],
                 );
               },
@@ -541,11 +525,10 @@ class _ProfileConnectionsState extends State<ProfileConnections> {
 /// owner's email) into something the user can match to the picker —
 /// otherwise borrowed-from-different-home connections look identical.
 class _ConnectionSubtitle {
-  static Widget? build({
+  static String? build({
     required Connection conn,
     required ProfileConnection pc,
     required Map<String, List<PlexHomeUser>> homeCache,
-    required ThemeData theme,
   }) {
     final parts = <String>[if (conn is JellyfinConnection) conn.displaySubtitle ?? conn.baseUrl];
     if (conn is PlexAccountConnection) {
@@ -557,6 +540,6 @@ class _ConnectionSubtitle {
     }
     if (pc.isDefault) parts.add(t.profiles.connectionDefault);
     if (parts.isEmpty) return null;
-    return Text(parts.join(' · '));
+    return parts.join(' · ');
   }
 }

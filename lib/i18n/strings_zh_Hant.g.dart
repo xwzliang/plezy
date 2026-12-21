@@ -107,6 +107,10 @@ class _Translations$fileSources$zh_Hant extends Translations$fileSources$zh {
 	@override String get browse => '無需伺服器，直接瀏覽檔案';
 	@override String get noServers => '尚未加入媒體伺服器。你仍可瀏覽檔案和網路共享。';
 	@override String get files => '檔案';
+	@override String get addFiles => '加入檔案';
+	@override String get sourceType => '來源類型';
+	@override String get nameAscending => '名稱（升冪）';
+	@override String get nameDescending => '名稱（降冪）';
 	@override String get servers => '媒體伺服器';
 	@override String get network => '網路共享';
 	@override String get device => '此裝置上';
@@ -3422,6 +3426,10 @@ extension on TranslationsZhHant {
 			'fileSources.browse' => '無需伺服器，直接瀏覽檔案',
 			'fileSources.noServers' => '尚未加入媒體伺服器。你仍可瀏覽檔案和網路共享。',
 			'fileSources.files' => '檔案',
+			'fileSources.addFiles' => '加入檔案',
+			'fileSources.sourceType' => '來源類型',
+			'fileSources.nameAscending' => '名稱（升冪）',
+			'fileSources.nameDescending' => '名稱（降冪）',
 			'fileSources.servers' => '媒體伺服器',
 			'fileSources.network' => '網路共享',
 			'fileSources.device' => '此裝置上',
@@ -3927,12 +3935,12 @@ extension on TranslationsZhHant {
 			'settings.rememberPlayerChangesDescription' => '播放期間所做的變更要儲存並從何處重新套用',
 			'settings.scopePlaybackSpeed' => '播放速度',
 			'settings.scopeShaderPreset' => '著色器預設',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scopeAspectRatio' => '顯示比例',
 			'settings.scopeZoom' => '縮放',
 			'settings.scopeSyncOffsets' => '音訊與字幕同步',
 			'settings.playerScopeOff' => '不要儲存',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerScopeGlobal' => '全部',
 			'settings.playerScopeLibrary' => '依媒體庫',
 			'settings.playerScopeTitle' => '依影集或電影',
@@ -4441,12 +4449,12 @@ extension on TranslationsZhHant {
 			'profiles.plexHomeAccount' => 'Plex Home 帳戶',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Plex 帳戶：${account}',
 			'profiles.plexAccountUserChip' => ({required Object account, required Object user}) => '${account} 帳戶下的 ${user}',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.connectionDefault' => '預設',
 			'profiles.connectionAs' => ({required Object displayName}) => '以 ${displayName} 身分',
 			'profiles.makeDefault' => '設為預設值',
 			'profiles.removeConnection' => '移除',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.profileRenamed' => '使用者設定檔已重新命名。',
 			'profiles.borrowAddTo' => ({required Object displayName}) => '新增至 ${displayName}',
 			'profiles.borrowExplain' => '共用另一個使用者設定檔的連線資訊。受 PIN 碼保護的設定檔需輸入 PIN 碼。',
@@ -4955,12 +4963,12 @@ extension on TranslationsZhHant {
 			'liveTv.deleteRule' => '刪除規則',
 			'liveTv.deleteRuleTitle' => '刪除錄製規則？',
 			'liveTv.deleteRuleMessage' => ({required Object title}) => '將不再錄製 ${title} 的後續單集。',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordingScheduled' => '錄製已排程',
 			'liveTv.alreadyScheduled' => '此節目已安排排程錄製',
 			'liveTv.dvrAdminRequired' => 'DVR 設定需要管理員帳戶',
 			'liveTv.recordingFailed' => '無法安排錄製任務',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.recordingTargetMissing' => '無法確定錄製媒體庫',
 			'liveTv.recordNotAvailable' => '此節目無法錄製',
 			'liveTv.recordingCancelled' => '錄製已取消',
@@ -5469,12 +5477,12 @@ extension on TranslationsZhHant {
 			'performanceOverlay.pixelFormat' => '像素格式',
 			'performanceOverlay.hwFormat' => '硬體格式',
 			'performanceOverlay.matrix' => '矩陣',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.primaries' => '基色',
 			'performanceOverlay.transfer' => '傳輸特性',
 			'performanceOverlay.renderFps' => '渲染 FPS',
 			'performanceOverlay.displayFps' => '螢幕 FPS',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.avSync' => '影音同步（A/V Sync）',
 			'performanceOverlay.dropped' => '丟格數（Dropped）',
 			'performanceOverlay.dvRpus' => 'DV RPU 數',

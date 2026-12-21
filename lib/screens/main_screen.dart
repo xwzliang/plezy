@@ -1264,7 +1264,12 @@ class _MainScreenState extends State<MainScreen>
       ),
       NavigationTabId.liveTv => LiveTvScreen(key: _screenKeys[tab]),
       NavigationTabId.search => SearchScreen(key: _screenKeys[tab]),
-      NavigationTabId.files => ConnectionsScreen(key: _screenKeys[tab]),
+      NavigationTabId.files => ConnectionsScreen(
+        key: _screenKeys[tab],
+        onSelectLibrary: _getVisibleTabs(_isOffline).any((t) => t.id == NavigationTabId.libraries)
+            ? _selectLibrary
+            : null,
+      ),
       NavigationTabId.downloads => DownloadsScreen(key: _screenKeys[tab]),
       NavigationTabId.settings => SettingsScreen(key: _screenKeys[tab]),
     };
