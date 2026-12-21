@@ -49,6 +49,7 @@ import 'package:plezy/utils/platform_detector.dart';
 import 'package:plezy/utils/watch_state_notifier.dart';
 import 'package:plezy/utils/deletion_notifier.dart';
 import 'package:plezy/utils/library_content_notifier.dart';
+import 'package:plezy/utils/media_navigation_helper.dart';
 import 'package:plezy/utils/video_player_navigation.dart';
 import 'package:plezy/widgets/collapsible_text.dart';
 import 'package:plezy/widgets/cycling_media_backdrop.dart';
@@ -1798,6 +1799,7 @@ void main() {
       String? initialSeasonId,
       int? initialSeasonIndex,
       String? initialEpisodeId,
+      Widget? home,
       NavigatorObserver? observer,
       ThemeData? theme,
     }) async {
@@ -1848,14 +1850,15 @@ void main() {
             child: MaterialApp(
               navigatorObservers: [?observer],
               theme: theme ?? monoTheme(MonoPalette.dark),
-              home: withProfileNavigationScope(
-                child: MediaDetailScreen(
-                  metadata: show,
-                  initialSeasonId: initialSeasonId,
-                  initialSeasonIndex: initialSeasonIndex,
-                  initialEpisodeId: initialEpisodeId,
-                ),
-              ),
+              builder: (_, child) => withProfileNavigationScope(child: child!),
+              home:
+                  home ??
+                  MediaDetailScreen(
+                    metadata: show,
+                    initialSeasonId: initialSeasonId,
+                    initialSeasonIndex: initialSeasonIndex,
+                    initialEpisodeId: initialEpisodeId,
+                  ),
             ),
           ),
         ),
@@ -2504,6 +2507,48 @@ void main() {
 
       expect(find.text('1. Episode S2E1'), findsOneWidget);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'season_tab_1');
+    });
+
+    testWidgets('player opens the playing episode beyond page one without duplicating its series', (tester) async {
+      final show = buildShow();
+      final first = buildSeason(show, 1);
+      final second = buildSeason(show, 2).copyWith(leafCount: 240);
+      final episodes = [for (var i = 1; i <= 240; i++) buildEpisode(show, second, i)];
+      final episode = episodes[218];
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [first, second],
+          first.id: [buildEpisode(show, first, 1)],
+          second.id: episodes,
+        },
+      );
+
+      await pumpPhoneDetail(tester, client, show, home: const Scaffold(body: Text('Library')));
+      final navigator = Navigator.of(tester.element(find.text('Library')));
+      unawaited(navigator.push(mediaDetailRoute(metadata: show)));
+      await tester.pumpAndSettle();
+      final result = VideoPlayerRoute(builder: (_) => const Scaffold(body: Text('Player'))).push(navigator);
+      await tester.pumpAndSettle();
+
+      openSeriesFromPlayer(navigator, episode, isOffline: false);
+      await tester.pumpAndSettle();
+      expect(await result, isTrue);
+      expect(find.byType(MediaDetailScreen, skipOffstage: false), findsOneWidget);
+      final detail = tester.widget<MediaDetailScreen>(find.byType(MediaDetailScreen));
+      expect(detail.metadata.globalKey, show.globalKey);
+      expect(detail.initialSeasonId, second.id);
+      expect(detail.initialEpisodeId, episode.id);
+      final shelf = tester.widget<InfuseEpisodeShelf>(find.byType(InfuseEpisodeShelf));
+      expect(shelf.onDeckItemId, episode.id);
+      final card = episodeCardFor('219. Episode S2E219');
+      expect(card, findsOneWidget);
+      expect(tester.getRect(find.byType(InfuseEpisodeShelf)).contains(tester.getCenter(card)), isTrue);
+      expect(find.text('S2E219'), findsOneWidget);
+
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Library'), findsOneWidget);
     });
 
     testWidgets('phone detail focuses requested episode row', (tester) async {

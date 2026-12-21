@@ -37,6 +37,7 @@ extension _PlexVideoControlsNavigationMethods on _PlexVideoControlsState {
         onHideControls: _hideControlsFromKeyboard,
         trackControlsState: trackControlsState,
         onBack: widget.onBack,
+        onGoToSeries: widget.onGoToSeries,
         hasFirstFrame: widget.hasFirstFrame,
         thumbnailDataBuilder: widget.thumbnailDataBuilder,
         liveChannelName: widget.liveChannelName,

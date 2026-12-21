@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../i18n/strings.g.dart';
@@ -51,6 +53,14 @@ class MediaDetailNavigationTarget {
     this.initialSeasonId,
     this.initialEpisodeId,
   });
+
+  PageRoute<bool> route({bool isOffline = false}) => mediaDetailRoute(
+    metadata: metadata,
+    isOffline: isOffline,
+    initialSeasonIndex: initialSeasonIndex,
+    initialSeasonId: initialSeasonId,
+    initialEpisodeId: initialEpisodeId,
+  );
 }
 
 MediaDetailNavigationTarget mediaDetailNavigationTargetFor(MediaItem item, {MediaItem? metadataOverride}) {
@@ -307,6 +317,27 @@ Future<MediaNavigationResult> navigateToMediaItem(
   }
 }
 
+bool canOpenSeriesFromPlayer(MediaItem item) =>
+    item.isEpisode && serverIdOrNull(item.serverId) != null && (item.grandparentId?.trim().isNotEmpty ?? false);
+
+/// Called only after player shutdown, while the player is still the current
+/// route. Complete it with the usual refresh result. Replace a matching show
+/// directly underneath so Back never walks through duplicate series pages.
+void openSeriesFromPlayer(NavigatorState navigator, MediaItem episode, {required bool isOffline}) {
+  final target = mediaDetailNavigationTargetFor(episode);
+  final seriesKey = target.metadata.globalKey;
+  navigator.pop(true);
+  unawaited(
+    navigator.pushAndRemoveUntil<bool>(
+      target.route(isOffline: isOffline),
+      (route) => switch (route.settings) {
+        MediaDetailRouteSettings(:final globalKey) => globalKey != seriesKey,
+        _ => true,
+      },
+    ),
+  );
+}
+
 Future<MediaNavigationResult> navigateToMediaItemDetails(
   BuildContext context,
   MediaItem mi, {
@@ -325,16 +356,7 @@ Future<MediaNavigationResult> navigateToMediaItemDetails(
   }
 
   final target = mediaDetailNavigationTargetFor(mi, metadataOverride: metadataOverride);
-  final result = await Navigator.push<bool>(
-    context,
-    mediaDetailRoute(
-      metadata: target.metadata,
-      isOffline: isOffline,
-      initialSeasonIndex: target.initialSeasonIndex,
-      initialSeasonId: target.initialSeasonId,
-      initialEpisodeId: target.initialEpisodeId,
-    ),
-  );
+  final result = await Navigator.push<bool>(context, target.route(isOffline: isOffline));
   if (result == true && context.mounted) {
     onRefresh?.call(mi);
   }

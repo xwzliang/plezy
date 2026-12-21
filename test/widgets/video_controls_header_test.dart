@@ -24,6 +24,8 @@ void main() {
       await _pumpHeader(tester, metadata: item, style: style);
 
       expect(find.text(t.common.unknown), findsOneWidget, reason: style.name);
+      expect(find.text(t.mediaMenu.goToSeries), findsNothing);
+      expect(find.byTooltip(t.mediaMenu.goToSeries), findsNothing);
       expect(tester.takeException(), isNull, reason: style.name);
     }
   });
@@ -47,6 +49,24 @@ void main() {
       expect(find.text(expectedEpisodeLine), findsOneWidget, reason: style.name);
       expect(tester.takeException(), isNull, reason: style.name);
     }
+  });
+
+  testWidgets('Go to series is labeled on desktop and compact in narrow players', (tester) async {
+    final episode = _mappedItem({'Id': 'ep', 'Type': 'Episode', 'SeriesId': 'series', 'SeriesName': 'A Series'});
+    var presses = 0;
+    await _pumpHeader(tester, metadata: episode, style: VideoHeaderStyle.singleLine, onGoToSeries: () => presses++);
+    await tester.tap(find.text(t.mediaMenu.goToSeries));
+    expect(presses, 1);
+
+    tester.view.physicalSize = const Size(400, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await _pumpHeader(tester, metadata: episode, style: VideoHeaderStyle.multiLine, onGoToSeries: () => presses++);
+    expect(find.text(t.mediaMenu.goToSeries), findsNothing);
+    await tester.tap(find.byTooltip(t.mediaMenu.goToSeries));
+    expect(presses, 2);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('ordinary mapped episode wording remains unchanged in both layouts', (tester) async {
@@ -81,7 +101,12 @@ MediaItem _mappedItem(Map<String, dynamic> json) {
   )!;
 }
 
-Future<void> _pumpHeader(WidgetTester tester, {required MediaItem metadata, required VideoHeaderStyle style}) async {
+Future<void> _pumpHeader(
+  WidgetTester tester, {
+  required MediaItem metadata,
+  required VideoHeaderStyle style,
+  VoidCallback? onGoToSeries,
+}) async {
   final watchTogether = WatchTogetherProvider();
   addTearDown(watchTogether.dispose);
 
@@ -94,7 +119,7 @@ Future<void> _pumpHeader(WidgetTester tester, {required MediaItem metadata, requ
             backgroundColor: Colors.black,
             body: SizedBox(
               width: 900,
-              child: VideoControlsHeader(metadata: metadata, style: style, onBack: () {}),
+              child: VideoControlsHeader(metadata: metadata, style: style, onBack: () {}, onGoToSeries: onGoToSeries),
             ),
           ),
         ),

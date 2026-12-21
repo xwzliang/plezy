@@ -48,6 +48,7 @@ class MobileVideoControls extends StatefulWidget {
   final VoidCallback? onCancelAutoHide;
   final VoidCallback? onStartAutoHide;
   final VoidCallback? onBack;
+  final VoidCallback? onGoToSeries;
   final VoidCallback? onNext;
   final VoidCallback? onPrevious;
   final VoidCallback? onSeekBackward;
@@ -109,6 +110,7 @@ class MobileVideoControls extends StatefulWidget {
     this.onCancelAutoHide,
     this.onStartAutoHide,
     this.onBack,
+    this.onGoToSeries,
     this.onNext,
     this.onPrevious,
     this.onSeekBackward,
@@ -334,6 +336,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
           onStartAutoHide: widget.onStartAutoHide,
           trailing: widget.trackChapterControls,
           onBack: widget.onBack,
+          onGoToSeries: widget.onGoToSeries,
           showClock: !isPortraitPhone,
         ),
       ),

@@ -91,6 +91,7 @@ import '../utils/iphone_duo.dart';
 import '../utils/log_redaction_manager.dart';
 import '../utils/immersive_mode_guard.dart';
 import '../utils/live_tv_player_navigation.dart';
+import '../utils/media_navigation_helper.dart';
 import '../utils/player_utils.dart';
 import '../utils/orientation_helper.dart';
 import '../utils/platform_detector.dart';
@@ -2339,7 +2340,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// The returned future completes once navigation has been attempted. Accept
   /// once: the entry guard below only admits an exit that can remove its own
   /// route, and [_removePlayerRoute] removes it whatever ends up on top (#2290).
-  Future<void> _exitPlayerRoute({required bool navigateHome, bool stop = false}) {
+  Future<void> _exitPlayerRoute({required bool navigateHome, bool stop = false, MediaItem? seriesEpisode}) {
     final existing = _routeExitOperation;
     if (existing != null) return existing;
     if (!mounted) return Future<void>.value();
@@ -2367,7 +2368,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       try {
         await navigationReady.future;
         deadline.cancel();
-        _removePlayerRoute(navigator, route, navigateHome: navigateHome, onHome: onHome);
+        _removePlayerRoute(navigator, route, navigateHome: navigateHome, onHome: onHome, seriesEpisode: seriesEpisode);
         completer.complete();
       } catch (error, stackTrace) {
         completer.completeError(error, stackTrace);
@@ -2404,6 +2405,13 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     unawaited(_handleBackButton(navigateHome: true));
   }
 
+  void _handleGoToSeries() {
+    // Capture the playing episode (including in-place episode switches)
+    // before shutdown invalidates the playback session.
+    if (widget.isLive || !canOpenSeriesFromPlayer(_currentMetadata)) return;
+    unawaited(_exitPlayerRoute(navigateHome: false, seriesEpisode: _currentMetadata));
+  }
+
   /// Removes the player route this exit accepted, whatever sits on top of it
   /// by the time the navigation budget expires (#2290).
   void _removePlayerRoute(
@@ -2411,6 +2419,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     Route<dynamic> route, {
     required bool navigateHome,
     VoidCallback? onHome,
+    MediaItem? seriesEpisode,
   }) {
     // The navigator or the route went away on its own; nothing of ours is left.
     if (!navigator.mounted || !route.isActive) return;
@@ -2418,6 +2427,8 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       if (navigateHome) {
         navigator.popUntil((r) => r.isFirst);
         onHome?.call();
+      } else if (seriesEpisode != null) {
+        openSeriesFromPlayer(navigator, seriesEpisode, isOffline: _offlineLibraryMode);
       } else {
         navigator.pop(true);
       }

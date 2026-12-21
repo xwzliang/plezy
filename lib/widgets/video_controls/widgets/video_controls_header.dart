@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:plezy/utils/formatters.dart';
+import 'package:provider/provider.dart';
 
 import '../../../media/media_item.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../watch_together/widgets/watch_together_overlay.dart';
 import '../../../watch_together/providers/watch_together_provider.dart';
 import '../../app_bar_back_button.dart';
+import '../../app_icon.dart';
 import '../../system_clock.dart';
 
 /// Header layout style for video controls
@@ -31,6 +33,7 @@ class VideoControlsHeader extends StatelessWidget {
 
   /// Optional callback for back button. If null, defaults to Navigator.pop(true).
   final VoidCallback? onBack;
+  final VoidCallback? onGoToSeries;
   final VoidCallback? onCancelAutoHide;
   final VoidCallback? onStartAutoHide;
 
@@ -45,6 +48,7 @@ class VideoControlsHeader extends StatelessWidget {
     this.style = VideoHeaderStyle.multiLine,
     this.trailing,
     this.onBack,
+    this.onGoToSeries,
     this.onCancelAutoHide,
     this.onStartAutoHide,
     this.showClock = true,
@@ -62,6 +66,8 @@ class VideoControlsHeader extends StatelessWidget {
               ? _buildSingleLineTitle(itemTitle)
               : _buildMultiLineTitle(itemTitle),
         ),
+        if (onGoToSeries != null)
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: _seriesButton(context)),
         Selector<WatchTogetherProvider, bool>(
           selector: (_, p) => p.isInSession,
           builder: (context, inSession, child) {
@@ -84,6 +90,27 @@ class VideoControlsHeader extends StatelessWidget {
           ),
         ?trailing,
       ],
+    );
+  }
+
+  Widget _seriesButton(BuildContext context) {
+    final label = t.mediaMenu.goToSeries;
+    const icon = AppIcon(Symbols.tv_rounded, size: 20, color: Colors.white);
+    // Leave space for mobile track controls and the episode title.
+    if (trailing != null || MediaQuery.sizeOf(context).width < 640) {
+      return IconButton(tooltip: label, onPressed: onGoToSeries, icon: icon);
+    }
+    return TextButton.icon(
+      onPressed: onGoToSeries,
+      style: TextButton.styleFrom(
+        backgroundColor: Colors.black.withValues(alpha: 0.42),
+        foregroundColor: Colors.white,
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+        shape: const StadiumBorder(),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+      ),
+      icon: icon,
+      label: Text(label),
     );
   }
 

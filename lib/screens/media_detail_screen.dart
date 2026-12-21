@@ -309,6 +309,13 @@ class MediaDetailScreen extends StatefulWidget {
   State<MediaDetailScreen> createState() => _MediaDetailScreenState();
 }
 
+/// Identifies an existing detail page without relying on its widget being built.
+class MediaDetailRouteSettings extends RouteSettings {
+  final String globalKey;
+
+  const MediaDetailRouteSettings(this.globalKey);
+}
+
 PageRoute<bool> mediaDetailRoute({
   required MediaItem metadata,
   bool isOffline = false,
@@ -323,9 +330,11 @@ PageRoute<bool> mediaDetailRoute({
     initialSeasonId: initialSeasonId,
     initialEpisodeId: initialEpisodeId,
   );
-  if (!PlatformDetector.isTV()) return MaterialPageRoute<bool>(builder: (_) => page);
+  final settings = MediaDetailRouteSettings(metadata.globalKey);
+  if (!PlatformDetector.isTV()) return MaterialPageRoute<bool>(settings: settings, builder: (_) => page);
 
   return PageRouteBuilder<bool>(
+    settings: settings,
     // Opaque so the covered route stops painting/building once the fade
     // completes (the framework only offstages routes below after the
     // transition settles, so push/pop fades still composite over live
@@ -478,6 +487,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   String? _lastEpisodeFocusPinnedKey;
   bool _suppressNextLastEpisodeFocusLoad = false;
   bool _initialDetailFocusApplied = false;
+  bool _useInitialPlayTarget = true;
   bool _initialEpisodePagingInFlight = false;
   bool _initialEpisodePagingDone = false;
   static const int _episodesPageSize = 200;
@@ -836,6 +846,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   /// Lightweight refresh for watch state changes - no loader, preserves scroll
   Future<void> _refreshWatchState() async {
     if (!_canUseDetail) return;
+    _useInitialPlayTarget = false;
     _invalidatePlaybackProbes(refreshItems: true);
     if (widget.isOffline) return;
     // Backend-neutral. Plex bundles metadata + on-deck in one round-trip
@@ -2246,6 +2257,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   void _selectSeason(int seasonIndex) {
     if (seasonIndex < 0 || seasonIndex >= _seasons.length) return;
     setState(() {
+      _useInitialPlayTarget = false;
       _selectedSeasonIndex = seasonIndex;
       _syncSelectedSeasonEpisodes(seasonIndex, _seasons[seasonIndex].id);
     });
@@ -2417,16 +2429,17 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   bool get _hasInitialDetailFocusTarget =>
       widget.initialEpisodeId != null || widget.initialSeasonId != null || widget.initialSeasonIndex != null;
 
-  bool get _episodesContainInitialTarget {
-    final targetEpisodeId = widget.initialEpisodeId;
-    return targetEpisodeId != null && _episodes.any((episode) => episode.id == targetEpisodeId);
+  MediaItem? get _initialEpisode {
+    final id = widget.initialEpisodeId;
+    if (id == null) return null;
+    return _episodes.where((episode) => episode.id == id).firstOrNull;
   }
 
   void _scheduleInitialMobileDetailFocus(MediaItem metadata) {
     if (_initialDetailFocusApplied || PlatformDetector.isTV() || !_hasInitialDetailFocusTarget) return;
 
     if (widget.initialEpisodeId != null) {
-      if (_episodesContainInitialTarget) {
+      if (_initialEpisode != null) {
         _applyInitialMobileFocus(_initialTargetEpisodeFocusNode(), _seasonsSectionKey);
         return;
       }
@@ -2460,7 +2473,11 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   void _maybeLoadMoreForInitialEpisode() {
     if (_initialEpisodePagingDone || _initialEpisodePagingInFlight) return;
-    if (_episodesContainInitialTarget) {
+    // Jellyfin can paint the show before the season lookup even starts.
+    // Only a settled first page can tell us the target is missing.
+    if (_metadata.isShow && !_hasLoadedSeasons) return;
+    if (_isFlattenEpisodeList ? !_hasLoadedEpisodes : _isLoadingSeasonEpisodes) return;
+    if (_initialEpisode != null) {
       _initialEpisodePagingDone = true;
       return;
     }
@@ -2476,7 +2493,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
     _initialEpisodePagingInFlight = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_canUseDetail || _episodesContainInitialTarget) {
+      if (!_canUseDetail || _initialEpisode != null) {
         _initialEpisodePagingInFlight = false;
         return;
       }
@@ -2965,7 +2982,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         episodes: _episodes,
         client: client,
         isOffline: widget.isOffline,
-        onDeckItemId: _onDeckEpisode?.id,
+        onDeckItemId: _showPlayEpisode()?.id,
         localPosterPathFor: localPosterPathFor,
         focusNodeFor: (episode, index) =>
             _episodeListFocusNode(episode: episode, index: index, hasPinnedLastEpisode: hasPinnedLastEpisode),
@@ -5069,10 +5086,13 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
   }
 
-  /// The episode a show's Play button plays. On TV the hero follows the rail's
-  /// focused episode, so Play must agree with what the hero describes (#2217);
-  /// with nothing focused (and everywhere off TV) it is the on-deck episode.
-  MediaItem? _showPlayEpisode() => _tvDetailFocusedEpisode.value ?? _onDeckEpisode;
+  /// Keep Play and the shelf aligned even when the server's on-deck entry
+  /// lags behind playback. A season or watch-state change ends that override.
+  MediaItem? _showPlayEpisode() {
+    if (PlatformDetector.isTV()) return _tvDetailFocusedEpisode.value ?? _onDeckEpisode;
+    if (_useInitialPlayTarget) return _initialEpisode ?? _onDeckEpisode;
+    return _onDeckEpisode;
+  }
 
   String _getPlayButtonLabel(MediaItem metadata) {
     // For TV shows - use compact S1E1 format

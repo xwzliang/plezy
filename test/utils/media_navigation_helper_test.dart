@@ -20,6 +20,7 @@ void main() {
       serverId: 'server-1',
     );
 
+    expect(canOpenSeriesFromPlayer(episode), isTrue);
     final target = mediaDetailNavigationTargetFor(episode);
 
     expect(target.metadata.id, 'show-1');
@@ -27,6 +28,15 @@ void main() {
     expect(target.initialSeasonId, 'season-2');
     expect(target.initialSeasonIndex, 2);
     expect(target.initialEpisodeId, 'episode-1');
+  });
+
+  test('player requires an episode with a usable server and series', () {
+    expect(canOpenSeriesFromPlayer(testMediaItem(serverId: 'server', grandparentId: 'show')), isFalse);
+    expect(canOpenSeriesFromPlayer(testMediaItem(kind: MediaKind.episode, grandparentId: 'show')), isFalse);
+    for (final showId in [null, '', '  ']) {
+      final episode = testMediaItem(kind: MediaKind.episode, serverId: 'server', grandparentId: showId);
+      expect(canOpenSeriesFromPlayer(episode), isFalse);
+    }
   });
 
   test('season detail target opens parent show and focuses season', () {

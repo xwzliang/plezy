@@ -68,6 +68,7 @@ class DesktopVideoControls extends StatefulWidget {
 
   final TrackControlsState trackControlsState;
   final VoidCallback? onBack;
+  final VoidCallback? onGoToSeries;
 
   /// Notifier for whether first video frame has rendered (shows loading state when false).
   final ValueNotifier<bool>? hasFirstFrame;
@@ -140,6 +141,7 @@ class DesktopVideoControls extends StatefulWidget {
     this.onHideControls,
     this.trackControlsState = const TrackControlsState(),
     this.onBack,
+    this.onGoToSeries,
     this.hasFirstFrame,
     this.thumbnailDataBuilder,
     this.liveChannelName,
@@ -706,6 +708,7 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
               metadata: widget.metadata,
               style: Platform.isMacOS ? VideoHeaderStyle.singleLine : VideoHeaderStyle.multiLine,
               onBack: widget.onBack,
+              onGoToSeries: widget.onGoToSeries,
               onCancelAutoHide: widget.onCancelAutoHide,
               onStartAutoHide: widget.onStartAutoHide,
             ),

@@ -618,6 +618,7 @@ class PlexVideoControls extends StatefulWidget {
 
   /// Called when back button is pressed (for Watch Together session leave confirmation)
   final VoidCallback? onBack;
+  final VoidCallback? onGoToSeries;
 
   /// Ends the item ahead of its file (credits extend to EOF and can't be
   /// seeked past). The parent routes this into its normal completion flow so
@@ -746,6 +747,7 @@ class PlexVideoControls extends StatefulWidget {
     this.onPlayPauseRequested,
     this.onSeekCompleted,
     this.onBack,
+    this.onGoToSeries,
     this.onReachedEnd,
     this.canControl = true,
     required this.canNavigateMediaItems,
@@ -1394,6 +1396,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                                       onCancelAutoHide: widget.chromeController.cancelAutoHide,
                                                       onStartAutoHide: _startHideTimer,
                                                       onBack: widget.onBack,
+                                                      onGoToSeries: widget.onGoToSeries,
                                                       onNext: _abandoningBurst(widget.onNext),
                                                       onPrevious: _abandoningBurst(widget.onPrevious),
                                                       onSeekBackward: () => unawaited(_seekByTime(forward: false)),

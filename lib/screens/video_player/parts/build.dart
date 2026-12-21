@@ -320,6 +320,9 @@ extension _VideoPlayerBuildMethods on VideoPlayerScreenState {
                         onRateRequested: _setPlaybackRate,
                         onPlayPauseRequested: _handleControlsTransport,
                         onBack: _handleBackButton,
+                        onGoToSeries: !widget.isLive && canOpenSeriesFromPlayer(_currentMetadata)
+                            ? _handleGoToSeries
+                            : null,
                         onReachedEnd: canEndItem
                             ? ({required skipAutoPlayCountdown}) =>
                                   unawaited(_finishItem(skipAutoPlayCountdown: skipAutoPlayCountdown))
