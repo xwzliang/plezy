@@ -16,5 +16,24 @@ integration, do the following unless the user asks to skip installation.
 3. Launch `/Applications/Plezy.app` and verify the installed copy opens.
    Report the result, including any build or installation failure.
 
-Skip this workflow for read-only requests. Do not create a release or
-build iOS as part of local installation.
+Skip this workflow for read-only requests. The Mac opt-in alone does
+not authorize publishing anything.
+
+# GitHub IPA updates
+
+In this macOS checkout, the ignored marker `.plezy-auto-publish-ios`
+opts into publishing one unsigned universal iPhone and iPad IPA per
+completed project update. Treat it as a presence flag only. This applies
+only to `main` on `origin` at `github.com/xwzliang/plezy`. Skip read-only
+requests and honor any explicit request to skip publication.
+
+1. After validation, integration and a verified push of the final commit,
+   run `scripts/release_local.sh --ios --release auto` from the clean
+   checkout. Run this separately from the local Mac installation. Use
+   `--notes` for a short summary when appropriate.
+2. Verify that the GitHub release tag points at that commit and the
+   uploaded `plezy-ios.ipa` matches the local size and SHA-256 digest.
+   Report the release and direct download links.
+3. If publication fails, preserve existing releases and local changes.
+   Resolve the failure and retry for the same commit. Report any remaining
+   blocker and the local IPA path if available.
