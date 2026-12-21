@@ -90,6 +90,14 @@ class WindowUtilsPlugin: NSObject, FlutterPlugin {
     instance.installWindowDelegate(window: window)
   }
 
+  private var wheelInverted: Bool?
+
+  static func updateWheelDirection(inverted: Bool) {
+    guard let instance = instance, instance.wheelInverted != inverted else { return }
+    instance.wheelInverted = inverted
+    instance.channel?.invokeMethod("wheelDirectionChanged", arguments: inverted)
+  }
+
   static func syncWindowChrome() {
     guard let instance = instance else { return }
     instance.syncWindowChrome()
@@ -129,6 +137,8 @@ class WindowUtilsPlugin: NSObject, FlutterPlugin {
     case "initialize":
       let args = call.arguments as? [String: Any]
       let enableWindowDelegate = args?["enableWindowDelegate"] as? Bool ?? false
+      // Let the first event after Dart starts or restarts publish its flag.
+      wheelInverted = nil
       initialize(window: window, enableWindowDelegate: enableWindowDelegate)
       result(nil)
 

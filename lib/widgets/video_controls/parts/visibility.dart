@@ -118,9 +118,9 @@ extension _PlexVideoControlsVisibilityMethods on _PlexVideoControlsState {
   void _restartHideTimerForCurrentPlaybackState() => widget.chromeController.restartAutoHideForCurrentPlaybackState();
 
   void _handlePointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent) return;
+    if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
     _cancelAutoSkipFromUserInteraction();
-    widget.volumeController.adjust(-event.scrollDelta.dy / 20);
+    widget.volumeController.adjustFromWheel(event.scrollDelta.dy, inverted: MacOSWindowService.wheelInverted);
     _showControlsFromPointerActivity();
   }
 

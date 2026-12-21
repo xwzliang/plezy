@@ -15,16 +15,21 @@ class MacOSWindowService {
   static const _channel = MethodChannel('com.plezy/window_utils');
   static bool _initialized = false;
   static bool _delegateEnabled = false;
+  static bool _wheelInverted = false;
+
+  /// Whether AppKit has reversed the scroll wheel for natural scrolling.
+  static bool get wheelInverted => _wheelInverted;
 
   static Future<void> _invoke(String method, [Map<String, dynamic>? args]) async {
     if (!Platform.isMacOS) return;
     await _channel.invokeMethod(method, args);
   }
 
-  /// Window manipulation (toolbar, titlebar, traffic lights) is handled directly
-  /// in Swift's WindowDelegate; this only mirrors the transition into Dart state.
+  /// Mirror native window and mouse events in Dart.
   static Future<dynamic> _handleMethodCall(MethodCall call) async {
     switch (call.method) {
+      case 'wheelDirectionChanged':
+        _wheelInverted = call.arguments == true;
       case 'windowWillEnterFullScreen':
         FullscreenStateManager().setFullscreen(true);
       case 'windowDidExitFullScreen':

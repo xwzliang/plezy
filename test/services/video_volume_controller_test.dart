@@ -22,6 +22,26 @@ void main() {
     settings = await SettingsService.getInstance();
   });
 
+  for (final inverted in [false, true]) {
+    test('wheel up raises volume and down lowers it (inverted = $inverted)', () async {
+      final player = _ControlledVolumePlayer(50);
+      final controller = VideoVolumeController(player: player, settings: settings, initialVolume: 50);
+      addTearDown(controller.dispose);
+      controller.adjustFromWheel(0, inverted: inverted);
+      expect(player.requestedVolumes, isEmpty);
+      final up = inverted ? 100.0 : -100.0;
+      controller.adjustFromWheel(up, inverted: inverted);
+      expect(controller.value, 55);
+      player.succeedNext();
+      await controller.idle;
+      controller.adjustFromWheel(-up, inverted: inverted);
+      expect(controller.value, 50);
+      player.succeedNext();
+      await controller.idle;
+      expect(player.requestedVolumes, [55, 50]);
+    });
+  }
+
   test('rapid repeats and wheel deltas accumulate and coalesce against intent', () async {
     final player = _ControlledVolumePlayer(50);
     final persisted = <double>[];
@@ -55,11 +75,10 @@ void main() {
     expect(persisted, [65]);
     expect(player.maxConcurrentWrites, 1);
 
-    // Three wheel ticks using the production -dy/20 conversion are another
-    // +15 burst even though native publication is held back.
-    controller.adjust(-(-100) / 20);
-    controller.adjust(-(-100) / 20);
-    controller.adjust(-(-100) / 20);
+    // Three physical upward ticks, including one from a natural-scroll mouse.
+    controller.adjustFromWheel(-100, inverted: false);
+    controller.adjustFromWheel(100, inverted: true);
+    controller.adjustFromWheel(-100, inverted: false);
     expect(controller.value, 80);
     expect(player.requestedVolumes.last, 70);
 

@@ -91,6 +91,13 @@ final class VideoVolumeController implements ValueListenable<double> {
     _applyUserVolume(target, persistedVolume: target);
   }
 
+  /// Wheel-up always raises volume. Flutter reports the scroll direction of
+  /// the content, which macOS can invert relative to the physical wheel.
+  void adjustFromWheel(double dy, {required bool inverted}) {
+    if (dy == 0) return;
+    adjust((inverted ? dy : -dy) / 20);
+  }
+
   /// Applies an absolute slider preview without persisting intermediate values.
   void preview(double volume) {
     if (_disposed || !volume.isFinite) return;

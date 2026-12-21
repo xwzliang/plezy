@@ -2,6 +2,15 @@ import Cocoa
 import FlutterMacOS
 
 class MainFlutterWindow: NSWindow {
+  override func sendEvent(_ event: NSEvent) {
+    // Flutter sends phase-less wheel events as PointerScrollEvents. Preserve
+    // the device direction flag before Flutter converts them to content deltas.
+    if event.type == .scrollWheel && event.phase.isEmpty && event.momentumPhase.isEmpty {
+      WindowUtilsPlugin.updateWheelDirection(inverted: event.isDirectionInvertedFromDevice)
+    }
+    super.sendEvent(event)
+  }
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
 
