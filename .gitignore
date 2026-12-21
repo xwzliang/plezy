@@ -1,4 +1,5 @@
 # Miscellaneous
+/.plezy-auto-install-macos
 *.class
 *.log
 *.pyc

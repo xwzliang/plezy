@@ -106,8 +106,7 @@ build_and_install_macos() {
   echo "==> Installing $built_app to /Applications/Plezy.app..."
   pkill -x Plezy 2>/dev/null || true
   sleep 1
-  rm -rf /Applications/Plezy.app
-  cp -R "$built_app" /Applications/Plezy.app
+  python3 scripts/install_macos.py
 
   if [[ "$LAUNCH_MACOS" == "true" ]]; then
     echo "==> Launching /Applications/Plezy.app..."
