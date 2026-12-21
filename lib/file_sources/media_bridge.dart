@@ -12,18 +12,24 @@ class MediaBridge {
   final FileSourceSession _session;
   final List<String> _path;
   final int? _size;
+  int? _previewBytesLeft;
   final String _token = const Uuid().v4();
 
-  MediaBridge._(this._server, this._session, this._path, this._size) {
+  MediaBridge._(this._server, this._session, this._path, this._size, this._previewBytesLeft) {
     _server.listen((request) => unawaited(_serve(request)));
   }
 
-  static Future<MediaBridge> open(FileSourceSession session, List<String> directory, FileEntry entry) async {
+  static Future<MediaBridge> open(
+    FileSourceSession session,
+    List<String> directory,
+    FileEntry entry, {
+    int? previewByteLimit,
+  }) async {
     if (!entry.playable || !validChildName(entry.name) || !directory.every(validChildName)) {
       throw const FormatException();
     }
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    return MediaBridge._(server, session, [...directory, entry.name], entry.size);
+    return MediaBridge._(server, session, [...directory, entry.name], entry.size, previewByteLimit);
   }
 
   Uri get uri => Uri.http('127.0.0.1:${_server.port}', '/$_token.${_path.last.split('.').last}');
@@ -33,6 +39,10 @@ class MediaBridge {
     try {
       if (request.uri.path != uri.path || !['GET', 'HEAD'].contains(request.method)) {
         response.statusCode = HttpStatus.notFound;
+        return;
+      }
+      if (_previewBytesLeft == 0) {
+        response.statusCode = HttpStatus.forbidden;
         return;
       }
       final length = _size;
@@ -57,7 +67,7 @@ class MediaBridge {
       }
       response.headers.contentType = ContentType.binary;
       if (request.method == 'GET' && end != 0) {
-        await response.addStream(_session.read(_path, start, end));
+        await response.addStream(_previewBytesLeft == null ? _session.read(_path, start, end) : _preview(start, end));
       }
     } catch (_) {
       // A seek cancels a previous request. Do not expose transport errors.
@@ -69,6 +79,20 @@ class MediaBridge {
       try {
         await response.close();
       } catch (_) {}
+    }
+  }
+
+  // Charge bytes as they arrive, not the requested size. Video probes
+  // commonly request the entire file then disconnect and seek to its index.
+  Stream<List<int>> _preview(int start, int? end) async* {
+    final limit = start + _previewBytesLeft!;
+    await for (final chunk in _session.readPreview(_path, start, end == null || limit < end ? limit : end)) {
+      final remaining = _previewBytesLeft!;
+      if (remaining == 0) break;
+      final count = chunk.length.clamp(0, remaining);
+      _previewBytesLeft = remaining - count;
+      yield count == chunk.length ? chunk : chunk.sublist(0, count);
+      if (_previewBytesLeft == 0) break;
     }
   }
 

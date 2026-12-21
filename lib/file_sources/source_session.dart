@@ -59,6 +59,10 @@ class _SmbSource extends FileSourceSession {
       _pool.streamFile(_path(path), start: start, end: end);
 
   @override
+  Stream<List<int>> readPreview(List<String> path, int start, int end) =>
+      _pool.streamFile(_path(path), start: start, end: end, chunkSize: 128 * 1024);
+
+  @override
   Future<void> close() => _pool.disconnect();
 }
 

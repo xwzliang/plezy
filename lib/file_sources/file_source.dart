@@ -158,6 +158,11 @@ abstract class FileSourceSession {
   /// [end] is exclusive. Sessions can serve concurrent range requests when
   /// the player seeks before its previous read has finished.
   Stream<List<int>> read(List<String> path, int start, int? end);
+
+  /// A thumbnail seeks after reading the header. Sources with large playback
+  /// buffers can use smaller reads without affecting the player.
+  Stream<List<int>> readPreview(List<String> path, int start, int end) => read(path, start, end);
+
   Future<void> close();
 }
 

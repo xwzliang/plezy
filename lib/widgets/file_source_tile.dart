@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../file_sources/file_source.dart';
+import '../file_sources/video_thumbnails.dart';
 import '../i18n/strings.g.dart';
 import '../theme/infuse_style.dart';
 import 'app_icon.dart';
 import 'app_menu.dart';
 import 'focusable_popup_menu_button.dart';
+import 'video_thumbnail.dart';
 
 /// A saved server, share or device location. Only servers have a live status.
 class FileSourceTile extends StatelessWidget {
@@ -14,6 +17,7 @@ class FileSourceTile extends StatelessWidget {
   final String? detail;
   final bool? connected;
   final bool list;
+  final ({FileSource file, VideoThumbnails<FileSource> thumbnails})? preview;
   final Widget Function(double size, Color color) icon;
   final ValueChanged<BuildContext> onOpen;
   final List<AppMenuEntry<String>> actions;
@@ -25,6 +29,7 @@ class FileSourceTile extends StatelessWidget {
     required this.type,
     required this.detail,
     this.connected,
+    this.preview,
     required this.list,
     required this.icon,
     required this.onOpen,
@@ -89,7 +94,7 @@ class FileSourceTile extends StatelessWidget {
       itemBuilder: (_) => actions,
     );
     final radius = BorderRadius.circular(list ? 12 : 16);
-    final art = Ink(
+    final placeholder = Ink(
       decoration: BoxDecoration(
         borderRadius: radius,
         gradient: LinearGradient(
@@ -104,6 +109,10 @@ class FileSourceTile extends StatelessWidget {
       ),
       child: Center(child: icon(list ? 27 : 54, accent)),
     );
+    final video = preview;
+    final art = video == null
+        ? placeholder
+        : VideoThumbnail(file: video.file, thumbnails: video.thumbnails, radius: radius, fallback: placeholder);
     return Material(
       type: MaterialType.transparency,
       child: Tooltip(
@@ -135,7 +144,17 @@ class FileSourceTile extends StatelessWidget {
                         fit: StackFit.expand,
                         children: [
                           art,
-                          PositionedDirectional(top: 2, end: 2, child: menu),
+                          PositionedDirectional(
+                            top: 2,
+                            end: 2,
+                            child: video == null
+                                ? menu
+                                : Material(
+                                    color: theme.scaffoldBackgroundColor.withValues(alpha: .75),
+                                    shape: const CircleBorder(),
+                                    child: menu,
+                                  ),
+                          ),
                         ],
                       ),
                     ),

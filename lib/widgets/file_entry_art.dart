@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../file_sources/file_source.dart';
+import '../file_sources/video_thumbnails.dart';
 import 'app_icon.dart';
+import 'video_thumbnail.dart';
 
-/// Draw from directory metadata alone. Scrolling a network share must not
-/// start a video decoder or open a second connection for every visible item.
+/// Reserve identical space for a frame and its fallback to avoid layout shifts.
 class FileEntryArt extends StatelessWidget {
   final FileEntry entry;
   final bool compact;
+  final VideoThumbnails<FileEntry> thumbnails;
 
-  const FileEntryArt({super.key, required this.entry, this.compact = false});
+  const FileEntryArt({super.key, required this.entry, required this.thumbnails, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,18 @@ class FileEntryArt extends StatelessWidget {
                 ),
               ),
             )
-          : _MediaArt(audio: entry.isAudio, compact: compact),
+          : entry.isAudio
+          ? _MediaArt(audio: true, compact: compact)
+          : SizedBox(
+              width: compact ? 80 : 156,
+              height: compact ? 45 : 88,
+              child: VideoThumbnail(
+                thumbnails: thumbnails,
+                file: entry,
+                radius: BorderRadius.circular(compact ? 8 : 14),
+                fallback: _MediaArt(audio: false, compact: compact),
+              ),
+            ),
     );
   }
 

@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../file_sources/file_source.dart';
 import '../file_sources/source_session.dart';
+import '../file_sources/video_thumbnails.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/strings.g.dart';
 import '../media/media_backend.dart';
@@ -118,6 +119,7 @@ class _ProfileFiles extends StatefulWidget {
 class _ProfileFilesState extends State<_ProfileFiles> {
   late final _store = FileSourceStore(widget.profile.id);
   late Future<List<FileSource>> _saved = _store.load();
+  final _thumbnails = VideoThumbnails<FileSource>(savedVideoFrame);
   _Order _order = _Order.type;
   bool _saving = false;
   bool get _localAllowed => !PlatformDetector.isAppleTV();
@@ -345,6 +347,7 @@ class _ProfileFilesState extends State<_ProfileFiles> {
           FileSourceTile(
             key: ValueKey('file-${source.id}'),
             name: source.name,
+            preview: source.kind == FileSourceKind.file ? (file: source, thumbnails: _thumbnails) : null,
             type: source.kind.label,
             detail: source.address,
             icon: (size, color) => AppIcon(source.kind.icon, size: size, color: color, weight: 450, fill: 0),

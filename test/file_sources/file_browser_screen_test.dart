@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:plezy/file_sources/file_source.dart';
@@ -13,6 +15,7 @@ const _longName = '电影与电视剧收藏文件夹特别长的名字用来测�
 
 class _Session extends Fake implements FileSourceSession {
   final visited = <String>[];
+  final frames = <String>[];
   int closed = 0;
 
   @override
@@ -66,6 +69,13 @@ Future<_Session> _show(WidgetTester tester, {double width = 1160, double scale =
           home: FileBrowserScreen(
             source: const FileSource(id: 'test', kind: FileSourceKind.smb, name: 'Media', address: 'nas/media'),
             openSession: (_) async => session,
+            loadFrame: (_, path, entry) async {
+              session.frames.add([...path, entry.name].join('/'));
+              if (entry.name != 'Episode 2.mkv') return null;
+              return base64Decode(
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+              );
+            },
           ),
         ),
       ),
@@ -76,6 +86,20 @@ Future<_Session> _show(WidgetTester tester, {double width = 1160, double scale =
 }
 
 void main() {
+  testWidgets('only videos request frames, reusing previews and fallbacks across layouts', (tester) async {
+    final session = await _show(tester);
+    expect(session.frames, ['Episode 2.mkv', 'Episode 10.mp4']);
+    expect(find.byType(Image), findsOneWidget);
+    await tester.tap(find.byTooltip(t.settings.listView));
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsOneWidget);
+    expect(tester.getSize(find.byType(Image)), const Size(80, 45));
+    expect(session.frames, ['Episode 2.mkv', 'Episode 10.mp4']);
+    await tester.enterText(find.byType(TextField), '10');
+    await tester.pumpAndSettle();
+    expect(find.byType(Image), findsNothing);
+  });
+
   testWidgets('groups folders and playable media and remembers the Files layout independently', (tester) async {
     final session = await _show(tester);
     Offset position(String name) => tester.getTopLeft(find.text(name));
@@ -94,10 +118,11 @@ void main() {
   });
 
   testWidgets('excludes dot-prefixed videos from the grid, list, counts and search', (tester) async {
-    await _show(tester);
+    final session = await _show(tester);
     await tester.tap(find.text('music'));
     await tester.pumpAndSettle();
 
+    expect(session.frames.where((path) => path.startsWith('music/')), ['music/Concert.Live.mp4']);
     expect(find.text('.hidden'), findsNothing);
     expect(find.text('._Concert'), findsNothing);
     expect(find.text('.extras'), findsOneWidget);

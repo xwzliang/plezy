@@ -9,6 +9,7 @@ import 'package:uuid/uuid.dart';
 import '../file_sources/file_source.dart';
 import '../file_sources/media_bridge.dart';
 import '../file_sources/source_session.dart';
+import '../file_sources/video_thumbnails.dart';
 import '../i18n/strings.g.dart';
 import '../media/media_backend.dart';
 import '../media/media_item.dart';
@@ -83,12 +84,18 @@ class FileBrowserScreen extends StatefulWidget {
   final List<String> _path;
   final List<ModalRoute<dynamic>> _ancestors;
   final Future<FileSourceSession> Function(FileSource) openSession;
+  final FolderFrameLoader loadFrame;
 
-  const FileBrowserScreen({super.key, required this.source, this.openSession = openFileSource})
-    : _parent = null,
-      _path = const [],
-      _ancestors = const [];
-  const FileBrowserScreen._(this.source, this._parent, this._path, this._ancestors) : openSession = openFileSource;
+  const FileBrowserScreen({
+    super.key,
+    required this.source,
+    this.openSession = openFileSource,
+    this.loadFrame = folderVideoFrame,
+  }) : _parent = null,
+       _path = const [],
+       _ancestors = const [];
+  const FileBrowserScreen._(this.source, this._parent, this._path, this._ancestors, this.loadFrame)
+    : openSession = openFileSource;
 
   @override
   State<FileBrowserScreen> createState() => _FileBrowserScreenState();
@@ -96,6 +103,7 @@ class FileBrowserScreen extends StatefulWidget {
 
 class _FileBrowserScreenState extends State<FileBrowserScreen> {
   FileSourceSession? _session;
+  late VideoThumbnails<FileEntry> _thumbnails;
   late Future<List<FileEntry>> _entries = _load();
   final _search = TextEditingController();
   bool _opening = false;
@@ -108,6 +116,9 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
       return [];
     }
     _session = session;
+    final directory = widget._path;
+    final loadFrame = widget.loadFrame;
+    _thumbnails = VideoThumbnails((entry) => loadFrame(session, directory, entry));
     final entries = await session.list(widget._path);
     entries.removeWhere((entry) {
       if (entry.folder) return false;
@@ -131,9 +142,11 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
     final path = [...widget._path, entry.name];
     if (entry.folder) {
       final ancestors = [...widget._ancestors, ModalRoute.of(context)!];
-      await Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => FileBrowserScreen._(widget.source, session, path, ancestors)));
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => FileBrowserScreen._(widget.source, session, path, ancestors, widget.loadFrame),
+        ),
+      );
       return;
     }
     setState(() => _opening = true);
@@ -370,7 +383,7 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
     final columns = math.max(1, (available / (available < 600 ? minWidth : math.max(178, minWidth))).floor());
     final height = 110 + titleHeight * 2 + (folders ? 0 : 6 + scale.scale(12) * 1.4);
     Widget tile(BuildContext context, int index) =>
-        _EntryTile(entry: entries[index], list: list, onTap: () => _open(entries[index]));
+        _EntryTile(entry: entries[index], thumbnails: _thumbnails, list: list, onTap: () => _open(entries[index]));
     return SliverPadding(
       padding: EdgeInsets.only(top: list ? 12 : 20),
       sliver: list
@@ -473,13 +486,14 @@ class _EntryTile extends StatelessWidget {
   final FileEntry entry;
   final bool list;
   final VoidCallback onTap;
-  const _EntryTile({required this.entry, required this.list, required this.onTap});
+  final VideoThumbnails<FileEntry> thumbnails;
+  const _EntryTile({required this.entry, required this.thumbnails, required this.list, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final name = entry.name;
-    final art = FileEntryArt(entry: entry, compact: list);
+    final art = FileEntryArt(entry: entry, compact: list, thumbnails: thumbnails);
     final dot = name.lastIndexOf('.');
     final title = Text(
       list || entry.folder || dot <= 0 ? name : name.substring(0, dot),
