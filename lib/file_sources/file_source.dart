@@ -117,7 +117,7 @@ class FileEntry {
   final int? size;
   const FileEntry(this.name, {this.folder = false, this.size});
 
-  static const extensions = <String>{
+  static const videoExtensions = <String>{
     'mp4',
     'mkv',
     'm4v',
@@ -139,18 +139,17 @@ class FileEntry {
     'divx',
     'rmvb',
     'mxf',
-    'mp3',
-    'aac',
-    'm4a',
-    'flac',
-    'wav',
-    'ogg',
-    'opus',
-    'aiff',
-    'alac',
-    'm4b',
   };
-  bool get playable => !folder && name.contains('.') && extensions.contains(name.split('.').last.toLowerCase());
+  static const audioExtensions = <String>{'mp3', 'aac', 'm4a', 'flac', 'wav', 'ogg', 'opus', 'aiff', 'alac', 'm4b'};
+  static const extensions = {...videoExtensions, ...audioExtensions};
+
+  String get extension {
+    final dot = name.lastIndexOf('.');
+    return folder || dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  }
+
+  bool get playable => extensions.contains(extension);
+  bool get isAudio => audioExtensions.contains(extension);
 }
 
 abstract class FileSourceSession {

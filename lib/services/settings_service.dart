@@ -650,6 +650,11 @@ class SettingsService extends BaseSharedPreferencesService {
     defaultValue: HdrToneMapping.compositor,
   );
   static const viewMode = EnumPref<ViewMode>('view_mode', values: ViewMode.values, defaultValue: ViewMode.grid);
+  static const fileBrowserView = EnumPref<ViewMode>(
+    'file_browser_view',
+    values: ViewMode.values,
+    defaultValue: ViewMode.grid,
+  );
   static const seekTimeSmall = IntPref('seek_time_small', defaultValue: 10);
   static const seekTimeLarge = IntPref('seek_time_large', defaultValue: 30);
   static const rewindOnResume = IntPref('rewind_on_resume');
@@ -1496,6 +1501,7 @@ class SettingsService extends BaseSharedPreferencesService {
     enableHDR,
     hdrToneMapping,
     viewMode,
+    fileBrowserView,
     seekTimeSmall,
     seekTimeLarge,
     showHeroSection,
