@@ -73,6 +73,7 @@ abstract class SafUtilPlatform extends PlatformInterface {
   Future<SafDocumentFile?> pickFile({
     String? initialUri,
     List<String>? mimeTypes,
+    bool persistablePermission = false,
   }) {
     throw UnimplementedError('pickFile() has not been implemented.');
   }
@@ -84,6 +85,7 @@ abstract class SafUtilPlatform extends PlatformInterface {
   Future<List<SafDocumentFile>?> pickFiles({
     String? initialUri,
     List<String>? mimeTypes,
+    bool persistablePermission = false,
     bool multiple = true,
   }) {
     throw UnimplementedError('pickFiles() has not been implemented.');

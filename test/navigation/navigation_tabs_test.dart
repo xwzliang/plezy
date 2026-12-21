@@ -60,6 +60,13 @@ void main() {
   });
 
   group('NavigationTab.getVisibleTabs', () {
+    test('Files stays reachable with and without an online media server', () {
+      for (final offline in [true, false]) {
+        final ids = NavigationTab.getVisibleTabs(isOffline: offline).map((tab) => tab.id);
+        expect(ids, contains(NavigationTabId.files));
+      }
+    });
+
     test('hides Explore until a catalog source is connected', () {
       final without = NavigationTab.getVisibleTabs(isOffline: false);
       expect(without.map((tab) => tab.id), isNot(contains(NavigationTabId.explore)));

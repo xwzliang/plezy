@@ -213,6 +213,28 @@ sudo moss pad plezy
 [^shelf]: Android TV / Fire TV and tvOS.
 [^links]: Android, iOS, macOS, and tvOS.
 
+## Files and connections
+
+Open **Files → Add connection** to manage the current profile’s media servers,
+network shares, folders and individual media files. On first launch, **Browse
+files without a server** creates a local profile. Use the menu beside a saved
+source to edit or remove it. Removing a file shortcut or share leaves the
+original media in place.
+
+| Source | Example | Access |
+| --- | --- | --- |
+| SMB 2/3 | `smb://nas.local/Movies` | Share name required. Enter `DOMAIN\user` if needed. |
+| WebDAV | `https://nas.local/dav/` | Use the final collection URL. Supports Basic authentication. |
+| FTP | `ftp://nas.local/Movies` | Passive FTP. Leave the username blank for anonymous access. |
+| NFS | `nfs://nas.local/volume1/Movies` | NFSv3 over TCP. The export must accept anonymous access from an unprivileged client port. |
+| Local | **Local folder** or **Media file** | Choose a folder or file with the system picker where available. |
+
+Enter credentials separately from the address. Use **Test connection** to
+check read access. FTP, HTTP and NFSv3 send data in cleartext, so use them
+only on trusted networks. Folder browsing is read-only. Files play directly
+without syncing watch progress to a media server. Seeking depends on the
+server reporting file size and supporting partial reads.
+
 ## plezy:// links
 
 Links start Plezy from outside the app. Any link may add `profile=<profile>`: a profile id, a Plex Home user UUID, or a display name (ignoring case; it must match one profile). Plezy switches to that profile first, and a protected profile still asks for its PIN. A link replaces whatever is playing.

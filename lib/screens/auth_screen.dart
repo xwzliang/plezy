@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:uuid/uuid.dart';
 import '../connection/connection.dart';
 import '../connection/connection_registry.dart';
 import '../connection/plex_account_setup.dart';
@@ -11,6 +12,7 @@ import '../profiles/active_profile_binder.dart';
 import '../profiles/active_profile_provider.dart';
 import '../profiles/plex_home_service.dart';
 import '../profiles/profile.dart';
+import '../profiles/profile_registry.dart';
 import '../profiles/profile_connection_registry.dart';
 import '../profiles/profile_selection_policy.dart';
 import '../services/plex_auth_service.dart';
@@ -234,6 +236,49 @@ class _AuthScreenState extends State<AuthScreen> {
     _showDebugTokenDialog();
   }
 
+  /// Only create a profile on a fresh install. A returning user goes through
+  /// the regular profile picker, including any PIN challenge.
+  Future<void> _browseFiles() async {
+    if (_isAuthenticating) return;
+    if (!await _prepareDatabaseRecoveryForSignIn() || !mounted) return;
+    setState(() => _isAuthenticating = true);
+    try {
+      final active = context.read<ActiveProfileProvider>();
+      final registry = context.read<ProfileRegistry>();
+      final binder = context.read<ActiveProfileBinder>();
+      await active.reloadFromStorage();
+      if (!mounted) return;
+      if (active.profiles.isEmpty) {
+        final profile = Profile.local(
+          id: 'local-${const Uuid().v4()}',
+          displayName: t.app.title,
+          createdAt: DateTime.now(),
+        );
+        await registry.upsert(profile);
+        await active.reloadFromStorage();
+        if (!mounted || !await active.activate(profile)) return;
+      } else {
+        binder.start();
+        final picked = await Navigator.of(
+          context,
+        ).push<bool>(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
+        if (picked != true || active.active == null) return;
+      }
+      if (!mounted) return;
+      binder.start();
+      unawaited(
+        Navigator.pushReplacement(
+          context,
+          fadeRoute(const ProfileSessionScreen(isOfflineMode: true, initialPromptHandled: true)),
+        ),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _errorMessage = t.fileSources.storageError);
+    } finally {
+      if (mounted) setState(() => _isAuthenticating = false);
+    }
+  }
+
   Future<void> _connectToMediaBrowser(MediaBrowserDialect dialect) async {
     if (!await _prepareDatabaseRecoveryForSignIn()) return;
     if (!mounted) return;
@@ -452,6 +497,11 @@ class _AuthScreenState extends State<AuthScreen> {
             icon: const BackendBadge(backend: MediaBackend.emby, size: 18),
             label: Text(t.auth.connectToMediaBrowser(product: embyDialect.productName)),
           ),
+        ),
+        const SizedBox(height: 12),
+        FocusableButton(
+          onPressed: busy ? null : _browseFiles,
+          child: TextButton(onPressed: busy ? null : _browseFiles, child: Text(t.fileSources.browse)),
         ),
         if (kDebugMode) ...[
           const SizedBox(height: 12),

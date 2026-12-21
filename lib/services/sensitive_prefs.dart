@@ -50,9 +50,16 @@ const List<String> trackerSessionBaseKeys = <String>[
 /// Unscoped base key used by `SeerrSessionStore`.
 const String seerrSessionBaseKey = 'seerr_session';
 
+/// Vault-protected network shares and local document bookmarks.
+const String fileSourcesBaseKey = 'file_sources';
+
 /// Every credential slot that is profile-scoped through `profileScopedPrefsKey`,
 /// so a stored key is either the bare base key or `user_{scope}_{baseKey}`.
-const List<String> profileScopedCredentialBaseKeys = <String>[...trackerSessionBaseKeys, seerrSessionBaseKey];
+const List<String> profileScopedCredentialBaseKeys = <String>[
+  ...trackerSessionBaseKeys,
+  seerrSessionBaseKey,
+  fileSourcesBaseKey,
+];
 
 final RegExp _profileScopedCredentialPattern = RegExp(
   '^(?:user_.+_)?(?:${profileScopedCredentialBaseKeys.join('|')})\$',

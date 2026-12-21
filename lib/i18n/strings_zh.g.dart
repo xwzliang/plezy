@@ -39,6 +39,7 @@ class TranslationsZh extends Translations with BaseTranslations<AppLocale, Trans
 	TranslationsZh $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => TranslationsZh(meta: meta ?? this.$meta);
 
 	// Translations
+	@override late final Translations$fileSources$zh fileSources = Translations$fileSources$zh.internal(_root);
 	@override late final Translations$app$zh app = Translations$app$zh.internal(_root);
 	@override late final Translations$appIcon$zh appIcon = Translations$appIcon$zh.internal(_root);
 	@override late final Translations$auth$zh auth = Translations$auth$zh.internal(_root);
@@ -93,6 +94,37 @@ class TranslationsZh extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final Translations$seerr$zh seerr = Translations$seerr$zh.internal(_root);
 	@override late final Translations$services$zh services = Translations$services$zh.internal(_root);
 	@override late final Translations$addServer$zh addServer = Translations$addServer$zh.internal(_root);
+}
+
+// Path: fileSources
+class Translations$fileSources$zh extends Translations$fileSources$en {
+	Translations$fileSources$zh.internal(TranslationsZh root) : this._root = root, super.internal(root);
+
+	final TranslationsZh _root; // ignore: unused_field
+
+	// Translations
+	@override String get browse => '无需服务器，直接浏览文件';
+	@override String get noServers => '尚未添加媒体服务器。你仍可浏览文件和网络共享。';
+	@override String get files => '文件';
+	@override String get servers => '媒体服务器';
+	@override String get network => '网络共享';
+	@override String get device => '此设备上';
+	@override String get folder => '本地文件夹';
+	@override String get file => '媒体文件';
+	@override String get name => '显示名称';
+	@override String get address => '服务器地址';
+	@override String get choose => '重新选择';
+	@override String get test => '测试连接';
+	@override String get ready => '连接成功';
+	@override String get badAddress => '请检查地址和路径，并单独填写登录信息。';
+	@override String get error => '无法打开此来源。请检查地址和访问权限后重试。';
+	@override String get storageError => '无法访问已保存的连接，请重试。';
+	@override String get empty => '没有可播放的文件或文件夹';
+	@override String remove({required Object name}) => '从此个人资料中移除“${name}”？不会删除原始文件。';
+	@override String get insecure => '此连接以明文传输密码和媒体，请仅在受信任的网络上使用。';
+	@override String get nfsHint => '请输入导出目录。服务器必须允许通过非特权端口匿名访问 NFSv3（TCP）。';
+	@override String get unsupported => '请选择支持的视频或音频文件。';
+	@override String get noMatches => '没有匹配的文件或文件夹';
 }
 
 // Path: app
@@ -3386,6 +3418,28 @@ class Translations$services$libraryFilter$zh extends Translations$services$libra
 extension on TranslationsZh {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'fileSources.browse' => '无需服务器，直接浏览文件',
+			'fileSources.noServers' => '尚未添加媒体服务器。你仍可浏览文件和网络共享。',
+			'fileSources.files' => '文件',
+			'fileSources.servers' => '媒体服务器',
+			'fileSources.network' => '网络共享',
+			'fileSources.device' => '此设备上',
+			'fileSources.folder' => '本地文件夹',
+			'fileSources.file' => '媒体文件',
+			'fileSources.name' => '显示名称',
+			'fileSources.address' => '服务器地址',
+			'fileSources.choose' => '重新选择',
+			'fileSources.test' => '测试连接',
+			'fileSources.ready' => '连接成功',
+			'fileSources.badAddress' => '请检查地址和路径，并单独填写登录信息。',
+			'fileSources.error' => '无法打开此来源。请检查地址和访问权限后重试。',
+			'fileSources.storageError' => '无法访问已保存的连接，请重试。',
+			'fileSources.empty' => '没有可播放的文件或文件夹',
+			'fileSources.remove' => ({required Object name}) => '从此个人资料中移除“${name}”？不会删除原始文件。',
+			'fileSources.insecure' => '此连接以明文传输密码和媒体，请仅在受信任的网络上使用。',
+			'fileSources.nfsHint' => '请输入导出目录。服务器必须允许通过非特权端口匿名访问 NFSv3（TCP）。',
+			'fileSources.unsupported' => '请选择支持的视频或音频文件。',
+			'fileSources.noMatches' => '没有匹配的文件或文件夹',
 			'app.title' => 'Plezy',
 			'appIcon.title' => '应用图标',
 			'appIcon.defaultIcon' => '默认',
@@ -3876,6 +3930,8 @@ extension on TranslationsZh {
 			'settings.scopeZoom' => '缩放',
 			'settings.scopeSyncOffsets' => '音频和字幕同步',
 			'settings.playerScopeOff' => '不保存',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerScopeGlobal' => '所有位置',
 			'settings.playerScopeLibrary' => '按媒体库',
 			'settings.playerScopeTitle' => '按剧集或电影',
@@ -3898,8 +3954,6 @@ extension on TranslationsZh {
 			'themeEditor.slots.outline' => '描边',
 			'themeEditor.slots.text' => '文字',
 			'themeEditor.slots.textMuted' => '次要文字',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.slots.accent' => '强调色',
 			'themeEditor.opacity' => '不透明度',
 			'themeEditor.hexHint' => '#RRGGBB 或 #AARRGGBB',
@@ -4390,6 +4444,8 @@ extension on TranslationsZh {
 			'profiles.connectionAs' => ({required Object displayName}) => '以 ${displayName} 身份',
 			'profiles.makeDefault' => '设为默认',
 			'profiles.removeConnection' => '移除',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.profileRenamed' => '用户资料已重命名。',
 			'profiles.borrowAddTo' => ({required Object displayName}) => '添加到 ${displayName}',
 			'profiles.borrowExplain' => '使用另一个用户资料的连接。受 PIN 保护的用户资料需要输入 PIN。',
@@ -4412,8 +4468,6 @@ extension on TranslationsZh {
 			'profiles.pinsDontMatch' => 'PIN 不匹配',
 			'profiles.tokenIdentityMismatch' => 'Plex 用户资料令牌解析到了非预期服务器',
 			'connections.sectionTitle' => '连接',
-			_ => null,
-		} ?? switch (path) {
 			'connections.addConnection' => '添加连接',
 			'connections.addConnectionSubtitleNoProfile' => '使用 Plex 登录，或连接 Jellyfin 或 Emby 服务器',
 			'connections.addConnectionSubtitleScoped' => ({required Object displayName}) => '添加到 ${displayName}：Plex、Jellyfin、Emby，或其他用户资料的连接',
@@ -4904,6 +4958,8 @@ extension on TranslationsZh {
 			'liveTv.alreadyScheduled' => '此节目已安排录制',
 			'liveTv.dvrAdminRequired' => 'DVR 设置需要管理员账户',
 			'liveTv.recordingFailed' => '无法安排录制',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordingTargetMissing' => '无法确定录制库',
 			'liveTv.recordNotAvailable' => '此节目无法录制',
 			'liveTv.recordingCancelled' => '录制已取消',
@@ -4926,8 +4982,6 @@ extension on TranslationsZh {
 			'liveTv.recordSettings.anyTime' => '在任意时间录制',
 			'liveTv.recordSettings.skipInLibrary' => '跳过媒体库中已有的剧集',
 			'liveTv.recordSettings.keepUpTo' => '保留的剧集数',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.recordSettings.keepUpToHint' => '0 表示保留全部剧集',
 			'liveTv.startingInMinutes' => ({required Object minutes}) => '${minutes} 分钟后开始',
 			'liveTv.dayAtTime' => ({required Object day, required Object time}) => '${day} ${time}',
@@ -5418,6 +5472,8 @@ extension on TranslationsZh {
 			'performanceOverlay.transfer' => '传递特性',
 			'performanceOverlay.renderFps' => '渲染 FPS',
 			'performanceOverlay.displayFps' => '显示 FPS',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.avSync' => 'A/V 同步',
 			'performanceOverlay.dropped' => '丢帧',
 			'performanceOverlay.dvRpus' => 'DV RPU',
@@ -5440,8 +5496,6 @@ extension on TranslationsZh {
 			'performanceOverlay.decoderMediatekHw' => 'MediaTek 硬件',
 			'performanceOverlay.decoderExynosHw' => 'Exynos 硬件',
 			'performanceOverlay.decoderSoftware' => '软件',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.decoderHardware' => '硬件',
 			'performanceOverlay.tunnelingActive' => '已启用',
 			'performanceOverlay.dvRpuFailed' => ({required Object converted, required Object failures}) => '${converted}（${failures} 个失败）',

@@ -540,7 +540,12 @@ class SafUtilPlugin :
           }
 
           pendingResult = result
+          val persist = call.argument<Boolean>("persistablePermission") ?: false
+          pendingArguments = PendingFileArguments(persist)
           val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
+          if (persist) {
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+          }
           intent.addCategory(Intent.CATEGORY_OPENABLE)
           if (initialUri != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -814,6 +819,9 @@ class SafUtilPlugin :
 
           val documentFileMaps: MutableList<Map<String, Any?>> = mutableListOf()
           for (uri in uris) {
+            if (args is PendingFileArguments && args.persistablePermission) {
+              context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             val df = documentFileFromUri(uri.toString(), false)
             if (df != null) documentFileMaps.add(documentFileToMap(df))
           }
@@ -967,6 +975,10 @@ internal open class PendingArguments
 
 internal class PendingDirArguments(
   val writePermission: Boolean,
+  val persistablePermission: Boolean
+) : PendingArguments()
+
+internal class PendingFileArguments(
   val persistablePermission: Boolean
 ) : PendingArguments()
 

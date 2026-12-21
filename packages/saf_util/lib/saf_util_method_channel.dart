@@ -45,10 +45,12 @@ class MethodChannelSafUtil extends SafUtilPlatform {
   Future<SafDocumentFile?> pickFile({
     String? initialUri,
     List<String>? mimeTypes,
+    bool persistablePermission = false,
   }) async {
     final res = await pickFiles(
       initialUri: initialUri,
       mimeTypes: mimeTypes,
+      persistablePermission: persistablePermission,
       multiple: false,
     );
     return res?.first;
@@ -67,11 +69,17 @@ class MethodChannelSafUtil extends SafUtilPlatform {
   Future<List<SafDocumentFile>?> pickFiles({
     String? initialUri,
     List<String>? mimeTypes,
+    bool persistablePermission = false,
     bool multiple = true,
   }) async {
     final maps = await methodChannel.invokeListMethod<Map<dynamic, dynamic>>(
       'pickFiles',
-      {'initialUri': initialUri, 'mimeTypes': mimeTypes, 'multiple': multiple},
+      {
+        'initialUri': initialUri,
+        'mimeTypes': mimeTypes,
+        'multiple': multiple,
+        'persistablePermission': persistablePermission,
+      },
     );
     return maps?.map((map) => SafDocumentFile.fromMap(map)).toList();
   }

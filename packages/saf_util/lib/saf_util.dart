@@ -26,10 +26,12 @@ class SafUtil {
   Future<SafDocumentFile?> pickFile({
     String? initialUri,
     List<String>? mimeTypes,
+    bool persistablePermission = false,
   }) {
     return SafUtilPlatform.instance.pickFile(
       initialUri: initialUri,
       mimeTypes: mimeTypes,
+      persistablePermission: persistablePermission,
     );
   }
 
@@ -41,11 +43,13 @@ class SafUtil {
   Future<List<SafDocumentFile>?> pickFiles({
     String? initialUri,
     List<String>? mimeTypes,
+    bool persistablePermission = false,
     bool multiple = true,
   }) {
     return SafUtilPlatform.instance.pickFiles(
       initialUri: initialUri,
       mimeTypes: mimeTypes,
+      persistablePermission: persistablePermission,
       multiple: multiple,
     );
   }

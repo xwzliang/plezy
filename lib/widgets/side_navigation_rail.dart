@@ -486,6 +486,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
   static const _kNowPlaying = 'nowPlaying';
   static const _kLibraries = 'libraries';
   static const _kSearch = 'search';
+  static const _kFiles = 'files';
   static const _kDownloads = 'downloads';
   static const _kSettings = 'settings';
   static const _kReconnect = 'reconnect';
@@ -654,6 +655,8 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         return _kLibraries;
       case NavigationTabId.search:
         return _kSearch;
+      case NavigationTabId.files:
+        return _kFiles;
       case NavigationTabId.downloads:
         return _showDownloads ? _kDownloads : null;
       case NavigationTabId.settings:
@@ -699,6 +702,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
       _kLibraries,
       if (hasExplore) _kExplore,
       _kSearch,
+      _kFiles,
       if (_showDownloads) _kDownloads,
       _kSettings,
       _kReconnect,
@@ -796,6 +800,7 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
         if (hasExplore) _kExplore,
         if (!PlatformDetector.isMacDesktop) _kSearch,
       ],
+      _kFiles,
       if (_showDownloads) _kDownloads,
       _kSettings,
       if (_showFullscreenToggle) _kFullscreen,
@@ -1091,6 +1096,16 @@ class SideNavigationRailState extends State<SideNavigationRail> with MountedSetS
                                         const SizedBox(height: _itemGap),
                                       ],
                                     ],
+                                    _buildNavItem(
+                                      icon: Symbols.folder_open_rounded,
+                                      selectedIcon: Symbols.folder_open_rounded,
+                                      label: Translations.of(context).fileSources.files,
+                                      isSelected: widget.selectedTab == NavigationTabId.files,
+                                      onTap: () => widget.onDestinationSelected(NavigationTabId.files),
+                                      focusNode: _focusTracker.get(_kFiles),
+                                      isCollapsed: isCollapsed,
+                                    ),
+                                    const SizedBox(height: _itemGap),
                                     // Downloads (hidden on Apple TV — no user
                                     // file storage)
                                     if (_showDownloads) ...[

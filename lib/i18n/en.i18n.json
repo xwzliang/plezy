@@ -1,4 +1,28 @@
 {
+  "fileSources": {
+    "browse": "Browse files without a server",
+    "noServers": "No media servers added. You can still browse files and network shares.",
+    "files": "Files",
+    "servers": "Media servers",
+    "network": "Network shares",
+    "device": "On this device",
+    "folder": "Local folder",
+    "file": "Media file",
+    "name": "Display name",
+    "address": "Server address",
+    "choose": "Choose another",
+    "test": "Test connection",
+    "ready": "Connection successful",
+    "badAddress": "Check the address and path. Enter credentials separately.",
+    "error": "Couldn’t open this source. Check the address and access permissions, then try again.",
+    "storageError": "Couldn’t access saved connections. Try again.",
+    "empty": "No playable files or folders here",
+    "remove": "Remove “${name}” from this profile? Your files will stay where they are.",
+    "insecure": "This connection sends passwords and media without encryption. Use only on trusted networks.",
+    "nfsHint": "Enter the exported folder. The server must allow anonymous NFSv3 over TCP from an unprivileged port.",
+    "unsupported": "Choose a supported video or audio file.",
+    "noMatches": "No matching files or folders"
+  },
   "app": {
     "title": "Plezy"
   },

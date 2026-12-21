@@ -18,6 +18,7 @@ import '../../profiles/profile_connection.dart';
 import '../../profiles/profile_connection_registry.dart';
 import '../../profiles/profile_merge.dart';
 import '../../profiles/profile_registry.dart';
+import '../../providers/multi_server_provider.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../focus/focusable_button.dart';
 import '../../widgets/app_icon.dart';
@@ -28,6 +29,7 @@ import '../../widgets/focused_scroll_scaffold.dart';
 import '../../widgets/settings_section.dart';
 import '../../utils/dialogs.dart';
 import '../settings/add_connection_screen.dart';
+import '../settings/add_plex_account_screen.dart';
 import '../settings/edit_jellyfin_connection_screen.dart';
 import 'pin_entry_dialog.dart';
 import 'pin_status_row.dart';
@@ -148,103 +150,6 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => AddConnectionScreen(targetProfile: _profile)));
   }
 
-  Future<void> _removeConnection(ProfileConnection pc, Connection conn) async {
-    final confirmed = await showConfirmDialog(
-      context,
-      title: t.profiles.removeConnectionTitle,
-      message: t.profiles.removeConnectionMessage(
-        displayName: _profile.displayName,
-        connectionLabel: conn.displayLabel,
-      ),
-      confirmText: t.profiles.removeConnection,
-      isDestructive: true,
-    );
-    if (!confirmed || !mounted) return;
-    final scope = SessionTeardownScope.of(context);
-    final endedOwner = scope.active.activeId == _profile.id ? _profile.id : null;
-
-    await withEndedProfileSession(scope, endedOwner, () async {
-      // Release downloads only for servers the profile actually loses — the
-      // same server can stay reachable through another connection (a second
-      // Plex account sharing the server, another Jellyfin user).
-      final retainedServerIds = await _retainedServerIds(
-        excludingConnectionId: conn.id,
-        profileConnections: scope.profileConnections,
-        connections: scope.connections,
-      );
-      await scope.downloads.releaseDownloadsForProfileServers(
-        _profile.id,
-        _serverIdsForConnection(conn).difference(retainedServerIds),
-      );
-      await scope.cleanup.removeProfileConnection(profileId: _profile.id, connection: conn);
-      await scope.hiddenLibraries?.refresh();
-      // Deliberately not `resumeFreshSystemShelf`: a rebind failure on the
-      // success path must reach the helper's catch so the recovery attempt —
-      // and the rethrow — still run.
-      await scope.binder.rebindIfActive(_profile.id);
-      if (endedOwner != null && scope.active.activeId == endedOwner) {
-        scope.shelf.beginProfileSession(endedOwner);
-        if (scope.multiServer.hasConnectedServers) await scope.discover?.load();
-      }
-    });
-  }
-
-  /// Server ids the profile keeps after removing [excludingConnectionId]:
-  /// its other join rows plus, for Plex Home profiles, the implicit parent
-  /// account. Raw ids, matching the download keys this is differenced
-  /// against; `_serverIdsForProfile` in profile_connection_cleanup.dart is
-  /// ServerId-typed and ignores the parent, so the two are not the same
-  /// projection.
-  Future<Set<String>> _retainedServerIds({
-    required String excludingConnectionId,
-    required ProfileConnectionRegistry profileConnections,
-    required ConnectionRegistry connections,
-  }) async {
-    final rows = await profileConnections.listForProfile(_profile.id);
-    final byId = {for (final c in await connections.list()) c.id: c};
-    final retained = <String>{};
-    for (final row in rows) {
-      if (row.connectionId == excludingConnectionId) continue;
-      final other = byId[row.connectionId];
-      if (other != null) retained.addAll(_serverIdsForConnection(other));
-    }
-    final parentId = _profile.isPlexHome ? _profile.parentConnectionId : null;
-    if (parentId != null && parentId != excludingConnectionId) {
-      final parent = byId[parentId];
-      if (parent != null) retained.addAll(_serverIdsForConnection(parent));
-    }
-    return retained;
-  }
-
-  Future<void> _editConnection(Connection conn) async {
-    if (conn is! JellyfinConnection) return;
-    final changed = await Navigator.of(
-      context,
-    ).push<bool>(MaterialPageRoute(builder: (_) => EditJellyfinConnectionScreen(connection: conn)));
-    if (changed != true || !mounted) return;
-    setState(() {});
-    unawaited(context.read<ActiveProfileBinder>().rebindIfActive(_profile.id));
-  }
-
-  // Raw machine ids rather than the ServerId-typed twin in
-  // profile_connection_cleanup.dart: these are differenced against retained
-  // ids and matched to download global keys, which carry the unparsed id.
-  Set<String> _serverIdsForConnection(Connection conn) {
-    return switch (conn) {
-      PlexAccountConnection(:final servers) => servers.map((s) => s.clientIdentifier).toSet(),
-      JellyfinConnection(:final serverMachineId) => {serverMachineId},
-    };
-  }
-
-  /// Sign out of this virtual profile's parent Plex account. The profile
-  /// ceases to exist with the account, so pop the detail screen — unless
-  /// the teardown already reset the stack to AuthScreen (unmounted here).
-  Future<void> _signOutParentAccount(Connection parentConn) async {
-    final signedOut = await confirmAndSignOutPlexAccount(context, accountConnectionId: parentConn.id);
-    if (!signedOut || !mounted) return;
-    Navigator.of(context).pop(true);
-  }
-
   Future<void> _deleteProfile() async {
     final deleted = await confirmAndDeleteProfile(
       context,
@@ -342,12 +247,7 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
                 ],
               ),
               const SizedBox(height: 8),
-              _ConnectionsList(
-                profile: _profile,
-                onRemove: _removeConnection,
-                onEdit: _editConnection,
-                onSignOutParent: _signOutParentAccount,
-              ),
+              ProfileConnections(profile: _profile),
               const SizedBox(height: 24),
               if (isLocal)
                 FocusableButton(
@@ -368,24 +268,119 @@ class _ProfileDetailScreenState extends State<ProfileDetailScreen> with Controll
   }
 }
 
-class _ConnectionsList extends StatefulWidget {
+class ProfileConnections extends StatefulWidget {
   final Profile profile;
-  final Future<void> Function(ProfileConnection pc, Connection conn) onRemove;
-  final Future<void> Function(Connection conn) onEdit;
-  final Future<void> Function(Connection conn) onSignOutParent;
-
-  const _ConnectionsList({
-    required this.profile,
-    required this.onRemove,
-    required this.onEdit,
-    required this.onSignOutParent,
-  });
+  final bool showStatus;
+  const ProfileConnections({super.key, required this.profile, this.showStatus = false});
 
   @override
-  State<_ConnectionsList> createState() => _ConnectionsListState();
+  State<ProfileConnections> createState() => _ProfileConnectionsState();
 }
 
-class _ConnectionsListState extends State<_ConnectionsList> {
+class _ProfileConnectionsState extends State<ProfileConnections> {
+  Profile get _profile => widget.profile;
+
+  void _reconnectPlex() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddPlexAccountScreen()));
+  }
+
+  Future<void> _removeConnection(ProfileConnection pc, Connection conn) async {
+    final confirmed = await showConfirmDialog(
+      context,
+      title: t.profiles.removeConnectionTitle,
+      message: t.profiles.removeConnectionMessage(
+        displayName: _profile.displayName,
+        connectionLabel: conn.displayLabel,
+      ),
+      confirmText: t.profiles.removeConnection,
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    final scope = SessionTeardownScope.of(context);
+    final endedOwner = scope.active.activeId == _profile.id ? _profile.id : null;
+
+    await withEndedProfileSession(scope, endedOwner, () async {
+      // Release downloads only for servers the profile actually loses — the
+      // same server can stay reachable through another connection (a second
+      // Plex account sharing the server, another Jellyfin user).
+      final retainedServerIds = await _retainedServerIds(
+        excludingConnectionId: conn.id,
+        profileConnections: scope.profileConnections,
+        connections: scope.connections,
+      );
+      await scope.downloads.releaseDownloadsForProfileServers(
+        _profile.id,
+        _serverIdsForConnection(conn).difference(retainedServerIds),
+      );
+      await scope.cleanup.removeProfileConnection(profileId: _profile.id, connection: conn);
+      await scope.hiddenLibraries?.refresh();
+      // Deliberately not `resumeFreshSystemShelf`: a rebind failure on the
+      // success path must reach the helper's catch so the recovery attempt —
+      // and the rethrow — still run.
+      await scope.binder.rebindIfActive(_profile.id);
+      if (endedOwner != null && scope.active.activeId == endedOwner) {
+        scope.shelf.beginProfileSession(endedOwner);
+        if (scope.multiServer.hasConnectedServers) await scope.discover?.load();
+      }
+    });
+  }
+
+  /// Server ids the profile keeps after removing [excludingConnectionId]:
+  /// its other join rows plus, for Plex Home profiles, the implicit parent
+  /// account. Raw ids, matching the download keys this is differenced
+  /// against; `_serverIdsForProfile` in profile_connection_cleanup.dart is
+  /// ServerId-typed and ignores the parent, so the two are not the same
+  /// projection.
+  Future<Set<String>> _retainedServerIds({
+    required String excludingConnectionId,
+    required ProfileConnectionRegistry profileConnections,
+    required ConnectionRegistry connections,
+  }) async {
+    final rows = await profileConnections.listForProfile(_profile.id);
+    final byId = {for (final c in await connections.list()) c.id: c};
+    final retained = <String>{};
+    for (final row in rows) {
+      if (row.connectionId == excludingConnectionId) continue;
+      final other = byId[row.connectionId];
+      if (other != null) retained.addAll(_serverIdsForConnection(other));
+    }
+    final parentId = _profile.isPlexHome ? _profile.parentConnectionId : null;
+    if (parentId != null && parentId != excludingConnectionId) {
+      final parent = byId[parentId];
+      if (parent != null) retained.addAll(_serverIdsForConnection(parent));
+    }
+    return retained;
+  }
+
+  Future<void> _editConnection(Connection conn) async {
+    if (conn is! JellyfinConnection) return;
+    final changed = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute(builder: (_) => EditJellyfinConnectionScreen(connection: conn)));
+    if (changed != true || !mounted) return;
+    setState(() {});
+    unawaited(context.read<ActiveProfileBinder>().rebindIfActive(_profile.id));
+  }
+
+  // Raw machine ids rather than the ServerId-typed twin in
+  // profile_connection_cleanup.dart: these are differenced against retained
+  // ids and matched to download global keys, which carry the unparsed id.
+  Set<String> _serverIdsForConnection(Connection conn) {
+    return switch (conn) {
+      PlexAccountConnection(:final servers) => servers.map((s) => s.clientIdentifier).toSet(),
+      JellyfinConnection(:final serverMachineId) => {serverMachineId},
+    };
+  }
+
+  /// Sign out of this virtual profile's parent Plex account. The profile
+  /// ceases to exist with the account, so pop the detail screen — unless
+  /// the teardown already reset the stack to AuthScreen (unmounted here).
+  Future<void> _signOutParentAccount(Connection parentConn) async {
+    final signedOut = await confirmAndSignOutPlexAccount(context, accountConnectionId: parentConn.id);
+    if (!signedOut || !mounted || !Navigator.of(context).canPop()) return;
+    Navigator.of(context).pop(true);
+  }
+
   // Created once: building streams/futures inside build re-subscribes and
   // refetches on every parent rebuild (each keystroke in the name field),
   // flashing the spinner and hammering the DB.
@@ -409,6 +404,37 @@ class _ConnectionsListState extends State<_ConnectionsList> {
     final theme = Theme.of(context);
     final profile = widget.profile;
     final pcRegistry = context.read<ProfileConnectionRegistry>();
+    final online = widget.showStatus ? context.watch<MultiServerProvider>().onlineServerIds.toSet() : null;
+
+    Widget title(Connection connection) {
+      if (online == null) return Text(connection.displayLabel);
+      final connected = _serverIdsForConnection(connection).any(online.contains);
+      return Wrap(
+        spacing: 10,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(connection.displayLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppIcon(
+                Symbols.circle_rounded,
+                fill: 1,
+                size: 8,
+                color: connected ? Colors.green : theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  connected ? t.watchTogether.connected : t.watchTogether.disconnected,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
 
     return StreamBuilder<List<ProfileConnection>>(
       stream: _pcsStream,
@@ -441,8 +467,8 @@ class _ConnectionsListState extends State<_ConnectionsList> {
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      t.profiles.noConnectionsHint,
-                      style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                      widget.showStatus ? t.fileSources.noServers : t.profiles.noConnectionsHint,
+                      style: theme.textTheme.bodySmall,
                     ),
                   );
                 }
@@ -454,39 +480,46 @@ class _ConnectionsListState extends State<_ConnectionsList> {
                     if (parentConn != null)
                       ListTile(
                         leading: BackendBadge(backend: parentConn.backend, size: 24),
-                        title: Text(parentConn.displayLabel),
+                        title: title(parentConn),
                         subtitle: Text(t.profiles.plexHomeAccount),
                         trailing: FocusablePopupMenuButton<String>(
                           icon: const AppIcon(Symbols.more_vert_rounded, fill: 1),
                           tooltip: t.profiles.manage,
                           onSelected: (value) {
+                            if (value == 'reauth') _reconnectPlex();
                             if (value == 'sign_out') {
-                              unawaited(widget.onSignOutParent(parentConn));
+                              unawaited(_signOutParentAccount(parentConn));
                             }
                           },
-                          itemBuilder: (_) => [AppMenuItem(value: 'sign_out', label: t.profiles.signOut)],
+                          itemBuilder: (_) => [
+                            AppMenuItem(value: 'reauth', label: t.connections.signInAgain),
+                            AppMenuItem(value: 'sign_out', label: t.profiles.signOut),
+                          ],
                         ),
                       ),
                     for (final pc in visiblePcs)
                       if (byId[pc.connectionId] case final conn?)
                         ListTile(
                           leading: BackendBadge(backend: conn.backend, size: 24),
-                          title: Text(conn.displayLabel),
+                          title: title(conn),
                           subtitle: _ConnectionSubtitle.build(conn: conn, pc: pc, homeCache: homeCache, theme: theme),
                           trailing: FocusablePopupMenuButton<String>(
                             icon: const AppIcon(Symbols.more_vert_rounded, fill: 1),
                             tooltip: t.profiles.manage,
                             onSelected: (value) {
+                              if (value == 'reauth') _reconnectPlex();
                               if (value == 'default') {
                                 unawaited(pcRegistry.setDefault(profile.id, pc.connectionId));
                               } else if (value == 'edit') {
-                                unawaited(widget.onEdit(conn));
+                                unawaited(_editConnection(conn));
                               } else if (value == 'remove') {
-                                unawaited(widget.onRemove(pc, conn));
+                                unawaited(_removeConnection(pc, conn));
                               }
                             },
                             itemBuilder: (_) => [
                               if (!pc.isDefault) AppMenuItem(value: 'default', label: t.profiles.makeDefault),
+                              if (conn is PlexAccountConnection)
+                                AppMenuItem(value: 'reauth', label: t.connections.signInAgain),
                               if (conn is JellyfinConnection) AppMenuItem(value: 'edit', label: t.common.edit),
                               AppMenuItem(value: 'remove', label: t.profiles.removeConnection),
                             ],
@@ -514,7 +547,7 @@ class _ConnectionSubtitle {
     required Map<String, List<PlexHomeUser>> homeCache,
     required ThemeData theme,
   }) {
-    final parts = <String>[];
+    final parts = <String>[if (conn is JellyfinConnection) conn.displaySubtitle ?? conn.baseUrl];
     if (conn is PlexAccountConnection) {
       final users = homeCache[conn.id];
       if (users != null) {

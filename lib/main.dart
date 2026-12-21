@@ -2275,13 +2275,8 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
       return;
     }
 
-    if (allConnections.isEmpty) {
-      if (mounted) {
-        unawaited(Navigator.pushReplacement(context, fadeRoute(const AuthScreen())));
-      }
-      return;
-    }
-
+    // A local profile can own only files and shares. Defer the decision
+    // to show sign-in until the profile snapshot below has loaded.
     if (!mounted) return;
 
     if (mounted) {
@@ -2325,7 +2320,9 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     if (!mounted) return;
 
     if (activeProfile.active == null && activeProfile.profiles.isEmpty) {
-      appLogger.w('Setup: stored connections exist but no profiles resolved after bootstrap; returning to auth');
+      if (allConnections.isNotEmpty) {
+        appLogger.w('Setup: stored connections exist but no profiles resolved after bootstrap; returning to auth');
+      }
       unawaited(Navigator.pushReplacement(context, fadeRoute(const AuthScreen())));
       return;
     }

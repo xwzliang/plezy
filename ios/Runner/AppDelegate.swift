@@ -1,5 +1,6 @@
 import Flutter
 import UIKit
+import UniformTypeIdentifiers
 import AVFoundation
 import MediaPlayer
 
@@ -64,6 +65,12 @@ import MediaPlayer
 
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BackupExclusionChannel") {
       registerBackupExclusionChannel(messenger: registrar.messenger())
+    }
+
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "FileSources") {
+      let files = FileSources()
+      let channel = FlutterMethodChannel(name: "com.plezy/file_sources", binaryMessenger: registrar.messenger())
+      channel.setMethodCallHandler(files.handle)
     }
 
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppIconPlugin") {
@@ -224,5 +231,70 @@ import MediaPlayer
     }
 
     return UIApplication.shared.windows.first(where: { $0.isKeyWindow }) ?? UIApplication.shared.windows.first
+  }
+}
+
+/// Keep a security scope only while the browser or player is using the URL.
+/// A bookmark survives app restarts without copying large videos into tmp.
+private final class FileSources: NSObject, UIDocumentPickerDelegate {
+  private var pending: FlutterResult?
+  private var scopes: [String: URL] = [:]
+  private var failure: FlutterError {
+    FlutterError(code: "file_access", message: "Cannot open selection", details: nil)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    switch call.method {
+    case "pick":
+      guard pending == nil,
+            var presenter = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+              .flatMap(\.windows).first(where: \.isKeyWindow)?.rootViewController
+      else { result(failure); return }
+      while let next = presenter.presentedViewController { presenter = next }
+      let folder = call.arguments as? Bool == true
+      let picker = UIDocumentPickerViewController(forOpeningContentTypes: folder ? [.folder] : [.data], asCopy: false)
+      picker.delegate = self
+      pending = result
+      presenter.present(picker, animated: true)
+    case "open":
+      guard let args = call.arguments as? [String: String],
+            let token = args["token"], let encoded = args["bookmark"],
+            let data = Data(base64Encoded: encoded) else { result(failure); return }
+      var stale = false
+      guard let url = try? URL(resolvingBookmarkData: data, options: .withoutUI,
+                               relativeTo: nil, bookmarkDataIsStale: &stale) else { result(failure); return }
+      if url.startAccessingSecurityScopedResource() {
+        scopes[token] = url
+      } else if !FileManager.default.isReadableFile(atPath: url.path) {
+        result(failure)
+        return
+      }
+      result(url.path)
+    case "close":
+      if let token = call.arguments as? String {
+        scopes.removeValue(forKey: token)?.stopAccessingSecurityScopedResource()
+      }
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    pending?(nil)
+    pending = nil
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    defer { pending = nil }
+    guard let url = urls.first else { pending?(nil); return }
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    do {
+      let data = try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+      pending?(["address": url.path, "bookmark": data.base64EncodedString()])
+    } catch {
+      pending?(failure)
+    }
   }
 }

@@ -492,6 +492,9 @@ class VideoPlayerScreen extends StatefulWidget {
   final String? preferredVersionSignature;
   final bool isOffline;
 
+  /// A user-selected file or temporary loopback stream with no library owner.
+  final String? fileUrl;
+
   /// The Watch Together room's file this launch opens, when the room asked
   /// for it.
   final WatchCopy? watchTogetherCopy;
@@ -525,6 +528,7 @@ class VideoPlayerScreen extends StatefulWidget {
     this.selectedMediaSourceId,
     this.preferredVersionSignature,
     this.isOffline = false,
+    this.fileUrl,
     this.selectedQualityPreset,
     this.selectedAudioStreamId,
     this.live,
@@ -768,7 +772,18 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// by [_commitPlaybackSession]. Post-resolve consumers must read
   /// `_playbackSession.mediaSourceId`, never this field.
   String? _requestedMediaSourceId;
-  bool get _offlineLibraryMode => widget.isOffline;
+  bool get _offlineLibraryMode => widget.isOffline || widget.fileUrl != null;
+
+  PlaybackContext? _filePlaybackContext(MediaItem metadata) {
+    final url = widget.fileUrl;
+    if (url == null) return null;
+    return PlaybackContext(
+      metadata: metadata,
+      result: PlaybackInitializationResult(availableVersions: const [], videoUrl: url, isOffline: true),
+      sourceKind: PlaybackSourceKind.localFile,
+      reportingMode: PlaybackReportingMode.disabled,
+    );
+  }
 
   // Transcode / quality state
   late TranscodeQualityPreset _selectedQualityPreset;

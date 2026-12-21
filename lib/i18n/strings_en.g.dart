@@ -40,6 +40,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	Translations $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => Translations(meta: meta ?? this.$meta);
 
 	// Translations
+	late final Translations$fileSources$en fileSources = Translations$fileSources$en.internal(_root);
 	late final Translations$app$en app = Translations$app$en.internal(_root);
 	late final Translations$appIcon$en appIcon = Translations$appIcon$en.internal(_root);
 	late final Translations$auth$en auth = Translations$auth$en.internal(_root);
@@ -95,6 +96,81 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$services$en services = Translations$services$en.internal(_root);
 	late final Translations$addServer$en addServer = Translations$addServer$en.internal(_root);
 	late final Translations$deepLinks$en deepLinks = Translations$deepLinks$en.internal(_root);
+}
+
+// Path: fileSources
+class Translations$fileSources$en {
+	Translations$fileSources$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Browse files without a server'
+	String get browse => 'Browse files without a server';
+
+	/// en: 'No media servers added. You can still browse files and network shares.'
+	String get noServers => 'No media servers added. You can still browse files and network shares.';
+
+	/// en: 'Files'
+	String get files => 'Files';
+
+	/// en: 'Media servers'
+	String get servers => 'Media servers';
+
+	/// en: 'Network shares'
+	String get network => 'Network shares';
+
+	/// en: 'On this device'
+	String get device => 'On this device';
+
+	/// en: 'Local folder'
+	String get folder => 'Local folder';
+
+	/// en: 'Media file'
+	String get file => 'Media file';
+
+	/// en: 'Display name'
+	String get name => 'Display name';
+
+	/// en: 'Server address'
+	String get address => 'Server address';
+
+	/// en: 'Choose another'
+	String get choose => 'Choose another';
+
+	/// en: 'Test connection'
+	String get test => 'Test connection';
+
+	/// en: 'Connection successful'
+	String get ready => 'Connection successful';
+
+	/// en: 'Check the address and path. Enter credentials separately.'
+	String get badAddress => 'Check the address and path. Enter credentials separately.';
+
+	/// en: 'Couldn’t open this source. Check the address and access permissions, then try again.'
+	String get error => 'Couldn’t open this source. Check the address and access permissions, then try again.';
+
+	/// en: 'Couldn’t access saved connections. Try again.'
+	String get storageError => 'Couldn’t access saved connections. Try again.';
+
+	/// en: 'No playable files or folders here'
+	String get empty => 'No playable files or folders here';
+
+	/// en: 'Remove “${name}” from this profile? Your files will stay where they are.'
+	String remove({required Object name}) => 'Remove “${name}” from this profile? Your files will stay where they are.';
+
+	/// en: 'This connection sends passwords and media without encryption. Use only on trusted networks.'
+	String get insecure => 'This connection sends passwords and media without encryption. Use only on trusted networks.';
+
+	/// en: 'Enter the exported folder. The server must allow anonymous NFSv3 over TCP from an unprivileged port.'
+	String get nfsHint => 'Enter the exported folder. The server must allow anonymous NFSv3 over TCP from an unprivileged port.';
+
+	/// en: 'Choose a supported video or audio file.'
+	String get unsupported => 'Choose a supported video or audio file.';
+
+	/// en: 'No matching files or folders'
+	String get noMatches => 'No matching files or folders';
 }
 
 // Path: app
@@ -8122,6 +8198,28 @@ class Translations$services$libraryFilter$en {
 extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'fileSources.browse' => 'Browse files without a server',
+			'fileSources.noServers' => 'No media servers added. You can still browse files and network shares.',
+			'fileSources.files' => 'Files',
+			'fileSources.servers' => 'Media servers',
+			'fileSources.network' => 'Network shares',
+			'fileSources.device' => 'On this device',
+			'fileSources.folder' => 'Local folder',
+			'fileSources.file' => 'Media file',
+			'fileSources.name' => 'Display name',
+			'fileSources.address' => 'Server address',
+			'fileSources.choose' => 'Choose another',
+			'fileSources.test' => 'Test connection',
+			'fileSources.ready' => 'Connection successful',
+			'fileSources.badAddress' => 'Check the address and path. Enter credentials separately.',
+			'fileSources.error' => 'Couldn’t open this source. Check the address and access permissions, then try again.',
+			'fileSources.storageError' => 'Couldn’t access saved connections. Try again.',
+			'fileSources.empty' => 'No playable files or folders here',
+			'fileSources.remove' => ({required Object name}) => 'Remove “${name}” from this profile? Your files will stay where they are.',
+			'fileSources.insecure' => 'This connection sends passwords and media without encryption. Use only on trusted networks.',
+			'fileSources.nfsHint' => 'Enter the exported folder. The server must allow anonymous NFSv3 over TCP from an unprivileged port.',
+			'fileSources.unsupported' => 'Choose a supported video or audio file.',
+			'fileSources.noMatches' => 'No matching files or folders',
 			'app.title' => 'Plezy',
 			'appIcon.title' => 'App icon',
 			'appIcon.defaultIcon' => 'Default',
@@ -8612,6 +8710,8 @@ extension on Translations {
 			'settings.scopeZoom' => 'Zoom',
 			'settings.scopeSyncOffsets' => 'Audio & Subtitle Sync',
 			'settings.playerScopeOff' => 'Don\'t save',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerScopeGlobal' => 'Everywhere',
 			'settings.playerScopeLibrary' => 'Per library',
 			'settings.playerScopeTitle' => 'Per show or movie',
@@ -8634,8 +8734,6 @@ extension on Translations {
 			'themeEditor.slots.outline' => 'Outline',
 			'themeEditor.slots.text' => 'Text',
 			'themeEditor.slots.textMuted' => 'Secondary text',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.slots.accent' => 'Accent',
 			'themeEditor.opacity' => 'Opacity',
 			'themeEditor.hexHint' => '#RRGGBB or #AARRGGBB',
@@ -9126,6 +9224,8 @@ extension on Translations {
 			'profiles.plexHomeAccount' => 'Plex Home account',
 			'profiles.plexAccountChip' => ({required Object account}) => 'Plex account: ${account}',
 			'profiles.plexAccountUserChip' => ({required Object user, required Object account}) => '${user} via ${account}',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.connectionDefault' => 'Default',
 			'profiles.connectionAs' => ({required Object displayName}) => 'as ${displayName}',
 			'profiles.makeDefault' => 'Make default',
@@ -9148,8 +9248,6 @@ extension on Translations {
 			'profiles.profileNameHint' => 'e.g. Guests, Kids, Family Room',
 			'profiles.pinProtectionOptional' => 'PIN protection (optional)',
 			'profiles.pinExplain' => '4-digit PIN required to switch profiles.',
-			_ => null,
-		} ?? switch (path) {
 			'profiles.continueButton' => 'Continue',
 			'profiles.pinsDontMatch' => 'PINs don\'t match',
 			'profiles.tokenIdentityMismatch' => 'The Plex profile token resolved to an unexpected server',
@@ -9640,6 +9738,8 @@ extension on Translations {
 			'liveTv.noScheduledRecordings' => 'Nothing scheduled to record',
 			'liveTv.manageRecording' => 'Manage recording',
 			'liveTv.cancelRecording' => 'Cancel recording',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.cancelRecordingTitle' => 'Cancel this recording?',
 			'liveTv.cancelRecordingMessage' => ({required Object title}) => '${title} will no longer be recorded.',
 			'liveTv.deleteRule' => 'Delete rule',
@@ -9662,8 +9762,6 @@ extension on Translations {
 			'liveTv.guideReloadRequested' => 'Guide refresh requested',
 			'liveTv.guideReloadFailed' => 'Couldn\'t refresh the guide',
 			'liveTv.rulesProcessRequested' => 'Rule re-evaluation requested',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.rulesProcessFailed' => 'Couldn\'t re-evaluate recording rules',
 			'liveTv.recordShow' => 'Record show',
 			'liveTv.recordSettings.startEarly' => 'Start early (seconds)',
@@ -10154,6 +10252,8 @@ extension on Translations {
 			'performanceOverlay.dvRouteBaseLayerHlg' => 'HLG base layer',
 			'performanceOverlay.dvRouteBaseLayerSdr' => 'SDR base layer',
 			'performanceOverlay.dvRouteReshaped' => 'RPU reshaped (gpu-next)',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.p7Conversion' => 'P7 Conv',
 			'performanceOverlay.sampleRate' => 'Sample Rate',
 			'performanceOverlay.pixelFormat' => 'Pixel Fmt',
@@ -10176,8 +10276,6 @@ extension on Translations {
 			'performanceOverlay.cacheLimit' => 'Cache Limit',
 			'performanceOverlay.speed' => 'Speed',
 			'performanceOverlay.player' => 'Player',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.playMethod' => 'Play Method',
 			'performanceOverlay.memory' => 'Memory',
 			'performanceOverlay.uiFps' => 'UI FPS',

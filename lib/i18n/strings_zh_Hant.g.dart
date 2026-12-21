@@ -40,6 +40,7 @@ class TranslationsZhHant extends TranslationsZh with BaseTranslations<AppLocale,
 	TranslationsZhHant $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => TranslationsZhHant(meta: meta ?? this.$meta);
 
 	// Translations
+	@override late final _Translations$fileSources$zh_Hant fileSources = _Translations$fileSources$zh_Hant._(_root);
 	@override late final _Translations$app$zh_Hant app = _Translations$app$zh_Hant._(_root);
 	@override late final _Translations$appIcon$zh_Hant appIcon = _Translations$appIcon$zh_Hant._(_root);
 	@override late final _Translations$auth$zh_Hant auth = _Translations$auth$zh_Hant._(_root);
@@ -94,6 +95,37 @@ class TranslationsZhHant extends TranslationsZh with BaseTranslations<AppLocale,
 	@override late final _Translations$seerr$zh_Hant seerr = _Translations$seerr$zh_Hant._(_root);
 	@override late final _Translations$services$zh_Hant services = _Translations$services$zh_Hant._(_root);
 	@override late final _Translations$addServer$zh_Hant addServer = _Translations$addServer$zh_Hant._(_root);
+}
+
+// Path: fileSources
+class _Translations$fileSources$zh_Hant extends Translations$fileSources$zh {
+	_Translations$fileSources$zh_Hant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+
+	final TranslationsZhHant _root; // ignore: unused_field
+
+	// Translations
+	@override String get browse => '無需伺服器，直接瀏覽檔案';
+	@override String get noServers => '尚未加入媒體伺服器。你仍可瀏覽檔案和網路共享。';
+	@override String get files => '檔案';
+	@override String get servers => '媒體伺服器';
+	@override String get network => '網路共享';
+	@override String get device => '此裝置上';
+	@override String get folder => '本機資料夾';
+	@override String get file => '媒體檔案';
+	@override String get name => '顯示名稱';
+	@override String get address => '伺服器位址';
+	@override String get choose => '重新選擇';
+	@override String get test => '測試連線';
+	@override String get ready => '連線成功';
+	@override String get badAddress => '請檢查位址和路徑，並另外填寫登入資訊。';
+	@override String get error => '無法開啟此來源。請檢查位址和存取權限後重試。';
+	@override String get storageError => '無法存取已儲存的連線，請重試。';
+	@override String get empty => '沒有可播放的檔案或資料夾';
+	@override String remove({required Object name}) => '從此個人檔案中移除「${name}」？不會刪除原始檔案。';
+	@override String get insecure => '此連線以明文傳輸密碼和媒體，請僅在受信任的網路上使用。';
+	@override String get nfsHint => '請輸入匯出目錄。伺服器必須允許透過非特權連接埠匿名存取 NFSv3（TCP）。';
+	@override String get unsupported => '請選擇支援的影片或音訊檔案。';
+	@override String get noMatches => '沒有符合的檔案或資料夾';
 }
 
 // Path: app
@@ -3387,6 +3419,28 @@ class _Translations$services$libraryFilter$zh_Hant extends Translations$services
 extension on TranslationsZhHant {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
+			'fileSources.browse' => '無需伺服器，直接瀏覽檔案',
+			'fileSources.noServers' => '尚未加入媒體伺服器。你仍可瀏覽檔案和網路共享。',
+			'fileSources.files' => '檔案',
+			'fileSources.servers' => '媒體伺服器',
+			'fileSources.network' => '網路共享',
+			'fileSources.device' => '此裝置上',
+			'fileSources.folder' => '本機資料夾',
+			'fileSources.file' => '媒體檔案',
+			'fileSources.name' => '顯示名稱',
+			'fileSources.address' => '伺服器位址',
+			'fileSources.choose' => '重新選擇',
+			'fileSources.test' => '測試連線',
+			'fileSources.ready' => '連線成功',
+			'fileSources.badAddress' => '請檢查位址和路徑，並另外填寫登入資訊。',
+			'fileSources.error' => '無法開啟此來源。請檢查位址和存取權限後重試。',
+			'fileSources.storageError' => '無法存取已儲存的連線，請重試。',
+			'fileSources.empty' => '沒有可播放的檔案或資料夾',
+			'fileSources.remove' => ({required Object name}) => '從此個人檔案中移除「${name}」？不會刪除原始檔案。',
+			'fileSources.insecure' => '此連線以明文傳輸密碼和媒體，請僅在受信任的網路上使用。',
+			'fileSources.nfsHint' => '請輸入匯出目錄。伺服器必須允許透過非特權連接埠匿名存取 NFSv3（TCP）。',
+			'fileSources.unsupported' => '請選擇支援的影片或音訊檔案。',
+			'fileSources.noMatches' => '沒有符合的檔案或資料夾',
 			'app.title' => 'Plezy',
 			'appIcon.title' => '應用程式圖示',
 			'appIcon.defaultIcon' => '預設',
@@ -3877,6 +3931,8 @@ extension on TranslationsZhHant {
 			'settings.scopeZoom' => '縮放',
 			'settings.scopeSyncOffsets' => '音訊與字幕同步',
 			'settings.playerScopeOff' => '不要儲存',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerScopeGlobal' => '全部',
 			'settings.playerScopeLibrary' => '依媒體庫',
 			'settings.playerScopeTitle' => '依影集或電影',
@@ -3899,8 +3955,6 @@ extension on TranslationsZhHant {
 			'themeEditor.slots.outline' => '外框',
 			'themeEditor.slots.text' => '文字',
 			'themeEditor.slots.textMuted' => '次要文字',
-			_ => null,
-		} ?? switch (path) {
 			'themeEditor.slots.accent' => '強調色',
 			'themeEditor.opacity' => '不透明度',
 			'themeEditor.hexHint' => '#RRGGBB 或 #AARRGGBB',
@@ -4391,6 +4445,8 @@ extension on TranslationsZhHant {
 			'profiles.connectionAs' => ({required Object displayName}) => '以 ${displayName} 身分',
 			'profiles.makeDefault' => '設為預設值',
 			'profiles.removeConnection' => '移除',
+			_ => null,
+		} ?? switch (path) {
 			'profiles.profileRenamed' => '使用者設定檔已重新命名。',
 			'profiles.borrowAddTo' => ({required Object displayName}) => '新增至 ${displayName}',
 			'profiles.borrowExplain' => '共用另一個使用者設定檔的連線資訊。受 PIN 碼保護的設定檔需輸入 PIN 碼。',
@@ -4413,8 +4469,6 @@ extension on TranslationsZhHant {
 			'profiles.pinsDontMatch' => 'PIN 碼不符合',
 			'profiles.tokenIdentityMismatch' => 'Plex 使用者設定檔權杖解析到非預期的伺服器',
 			'connections.sectionTitle' => '連線',
-			_ => null,
-		} ?? switch (path) {
 			'connections.addConnection' => '新增連線',
 			'connections.addConnectionSubtitleNoProfile' => '使用 Plex 登入或連線至 Jellyfin 或 Emby 伺服器',
 			'connections.addConnectionSubtitleScoped' => ({required Object displayName}) => '新增至 ${displayName}：Plex、Jellyfin、Emby 或其他設定檔連線',
@@ -4905,6 +4959,8 @@ extension on TranslationsZhHant {
 			'liveTv.alreadyScheduled' => '此節目已安排排程錄製',
 			'liveTv.dvrAdminRequired' => 'DVR 設定需要管理員帳戶',
 			'liveTv.recordingFailed' => '無法安排錄製任務',
+			_ => null,
+		} ?? switch (path) {
 			'liveTv.recordingTargetMissing' => '無法確定錄製媒體庫',
 			'liveTv.recordNotAvailable' => '此節目無法錄製',
 			'liveTv.recordingCancelled' => '錄製已取消',
@@ -4927,8 +4983,6 @@ extension on TranslationsZhHant {
 			'liveTv.recordSettings.anyTime' => '在任何時間錄影',
 			'liveTv.recordSettings.skipInLibrary' => '略過媒體庫中已有的劇集',
 			'liveTv.recordSettings.keepUpTo' => '要保留的劇集數',
-			_ => null,
-		} ?? switch (path) {
 			'liveTv.recordSettings.keepUpToHint' => '0 表示保留所有劇集',
 			'liveTv.startingInMinutes' => ({required Object minutes}) => '${minutes} 分鐘後開始',
 			'liveTv.dayAtTime' => ({required Object day, required Object time}) => '${day} ${time}',
@@ -5419,6 +5473,8 @@ extension on TranslationsZhHant {
 			'performanceOverlay.transfer' => '傳輸特性',
 			'performanceOverlay.renderFps' => '渲染 FPS',
 			'performanceOverlay.displayFps' => '螢幕 FPS',
+			_ => null,
+		} ?? switch (path) {
 			'performanceOverlay.avSync' => '影音同步（A/V Sync）',
 			'performanceOverlay.dropped' => '丟格數（Dropped）',
 			'performanceOverlay.dvRpus' => 'DV RPU 數',
@@ -5441,8 +5497,6 @@ extension on TranslationsZhHant {
 			'performanceOverlay.decoderMediatekHw' => 'MediaTek 硬體',
 			'performanceOverlay.decoderExynosHw' => 'Exynos 硬體',
 			'performanceOverlay.decoderSoftware' => '軟體',
-			_ => null,
-		} ?? switch (path) {
 			'performanceOverlay.decoderHardware' => '硬體',
 			'performanceOverlay.tunnelingActive' => '已啟用',
 			'performanceOverlay.dvRpuFailed' => ({required Object converted, required Object failures}) => '${converted}（${failures} 個失敗）',

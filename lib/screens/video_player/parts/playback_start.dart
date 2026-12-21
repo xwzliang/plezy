@@ -171,7 +171,9 @@ extension _VideoPlayerPlaybackStartMethods on VideoPlayerScreenState {
     try {
       PlaybackContext playbackContext;
 
-      if (_offlineLibraryMode) {
+      if (_filePlaybackContext(_currentMetadata) case final file?) {
+        playbackContext = file;
+      } else if (_offlineLibraryMode) {
         final playbackResolver = PlaybackSourceResolver(
           serverManager: context.read<MultiServerProvider>().serverManager,
           database: context.read<AppDatabase>(),

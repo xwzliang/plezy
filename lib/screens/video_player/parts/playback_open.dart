@@ -212,6 +212,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
     required OfflineWatchSyncService offlineWatchService,
     Duration? requested,
   }) async {
+    if (widget.fileUrl != null) return requested;
     final shuffleFromBeginning =
         requested == null && mounted && _opensShuffledFromBeginning(await SettingsService.getInstance());
     int? offlineOffsetMs;

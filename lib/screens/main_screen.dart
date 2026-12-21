@@ -75,6 +75,7 @@ import 'libraries/library_quick_picker_sheet.dart';
 import 'libraries/libraries_screen.dart';
 import 'livetv/live_tv_screen.dart';
 import 'search_screen.dart';
+import 'connections_screen.dart';
 import 'downloads/downloads_screen.dart';
 import 'settings/settings_screen.dart';
 import 'profile/profile_switch_screen.dart';
@@ -569,13 +570,18 @@ class _MainScreenState extends State<MainScreen>
     // mid-session; the catalog-sources listener covers source changes.
     _showExploreTabListenable = SettingsService.instanceOrNull?.listenable(SettingsService.showExploreTab);
     _showExploreTabListenable?.addListener(_handleCatalogSourcesChanged);
-    _currentTab = _defaultTabForMode(_isOffline);
+    final active = context.read<ActiveProfileProvider?>();
+    final filesOnly =
+        active != null &&
+        active.active?.isLocal == true &&
+        (active.connectionsByProfile[active.activeId]?.isEmpty ?? true);
+    _currentTab = filesOnly ? NavigationTabId.files : _defaultTabForMode(_isOffline);
     _lastOnlineTabId = _isOffline ? null : NavigationTabId.discover;
     _autoSwitchedToDownloads = _isOffline && _currentTab == NavigationTabId.downloads;
     // If the preferred startup section isn't visible yet (e.g. Live TV before
     // servers finish binding), remember it and switch once it becomes available.
     final preferredStartup = SettingsService.instanceOrNull?.read(SettingsService.startupSection);
-    _pendingStartupTab = (!_isOffline && preferredStartup != null && preferredStartup != _currentTab)
+    _pendingStartupTab = (!filesOnly && !_isOffline && preferredStartup != null && preferredStartup != _currentTab)
         ? preferredStartup
         : null;
     _mountedTabs.add(_currentTab);
@@ -1258,6 +1264,7 @@ class _MainScreenState extends State<MainScreen>
       ),
       NavigationTabId.liveTv => LiveTvScreen(key: _screenKeys[tab]),
       NavigationTabId.search => SearchScreen(key: _screenKeys[tab]),
+      NavigationTabId.files => ConnectionsScreen(key: _screenKeys[tab]),
       NavigationTabId.downloads => DownloadsScreen(key: _screenKeys[tab]),
       NavigationTabId.settings => SettingsScreen(key: _screenKeys[tab]),
     };

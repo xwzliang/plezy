@@ -596,6 +596,8 @@ abstract final class PrefsRecovery {
         return true;
       }
       final base = profileScopedCredentialBaseKey(key);
+      // Saved file sources are one opaque vault envelope, never plaintext.
+      if (base == fileSourcesBaseKey) return encoded.startsWith('enc:v1:');
       final service = TrackerService.values.where((s) => base == '${s.name}_session').firstOrNull;
       if (service == null) return false;
       final session = TrackerSession.decode(encoded, service: service);
