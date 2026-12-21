@@ -29,6 +29,13 @@ class _Session extends Fake implements FileSourceSession {
         const FileEntry('Song.FLAC'),
         const FileEntry('notes.txt'),
       ],
+      'music' => [
+        const FileEntry('.extras', folder: true),
+        const FileEntry('.track.flac'),
+        const FileEntry('.hidden.MKV'),
+        const FileEntry('._Concert.mp4'),
+        const FileEntry('Concert.Live.mp4'),
+      ],
       'movies' => [const FileEntry('Classics', folder: true)],
       _ => <FileEntry>[],
     };
@@ -84,6 +91,27 @@ void main() {
     expect(SettingsService.instance.read(SettingsService.fileBrowserView), ViewMode.list);
     expect(SettingsService.instance.read(SettingsService.viewMode), ViewMode.grid);
     expect(session.visited, ['']);
+  });
+
+  testWidgets('excludes dot-prefixed videos from the grid, list, counts and search', (tester) async {
+    await _show(tester);
+    await tester.tap(find.text('music'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('.hidden'), findsNothing);
+    expect(find.text('._Concert'), findsNothing);
+    expect(find.text('.extras'), findsOneWidget);
+    expect(find.text('.track'), findsOneWidget);
+    expect(find.text('Concert.Live'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+
+    await tester.tap(find.byTooltip(t.settings.listView));
+    await tester.pumpAndSettle();
+    expect(find.text('._Concert.mp4'), findsNothing);
+    expect(find.text('Concert.Live.mp4'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'hidden');
+    await tester.pumpAndSettle();
+    expect(find.text(t.fileSources.noMatches), findsOneWidget);
   });
 
   testWidgets('resizes an open grid without reloading the directory', (tester) async {

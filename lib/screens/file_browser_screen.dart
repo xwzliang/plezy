@@ -109,7 +109,11 @@ class _FileBrowserScreenState extends State<FileBrowserScreen> {
     }
     _session = session;
     final entries = await session.list(widget._path);
-    entries.removeWhere((entry) => !entry.folder && !entry.playable);
+    entries.removeWhere((entry) {
+      if (entry.folder) return false;
+      // Hide dot-prefixed videos (including macOS ._ sidecars) only while browsing.
+      return !entry.playable || (entry.name.startsWith('.') && FileEntry.videoExtensions.contains(entry.extension));
+    });
     entries.sort((a, b) => compareAsciiLowerCaseNatural(a.name, b.name));
     return entries;
   }
