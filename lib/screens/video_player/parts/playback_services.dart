@@ -102,6 +102,16 @@ extension _VideoPlayerPlaybackServiceMethods on VideoPlayerScreenState {
     await _visualEffects.onFirstFrame();
     if (stale()) return;
 
+    if (_autoPlayExpectedForAttempt) {
+      _autoPlayExpectedForAttempt = false;
+      await _resumeIfUnexpectedlyPaused(
+        currentPlayer: currentPlayer,
+        isCurrent: () => !stale() && (_playbackAttempt?.isCurrent ?? true),
+        stage: 'first-frame',
+      );
+      if (stale()) return;
+    }
+
     _firstFrame.markReady();
     // This request is proven: a later in-place switch that fails restores it.
     _workingOpenRequest = _currentOpenRequest;

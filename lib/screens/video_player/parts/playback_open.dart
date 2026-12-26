@@ -1129,6 +1129,11 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
         plan: frameRatePlan,
         outcome: outcome,
       );
+      final openAutoPlay = deferAutomotiveStart ? shouldAutoPlay && !PlatformDetector.isAutomotive() : shouldAutoPlay;
+      _autoPlayExpectedForAttempt = openAutoPlay && !wtOwnsStart;
+      if (_autoPlayExpectedForAttempt) {
+        unawaited(_ensureAutoPlayAfterFileLoaded(currentPlayer: currentPlayer, outcome: outcome, isCurrent: isCurrent));
+      }
       final openResult = await _openMediaOnPlayer(
         player: currentPlayer,
         settingsService: settingsService,
@@ -1139,7 +1144,7 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
         timing: openTiming,
         outcome: outcome,
         headers: headers,
-        play: deferAutomotiveStart ? shouldAutoPlay && !PlatformDetector.isAutomotive() : shouldAutoPlay,
+        play: openAutoPlay,
         externalSubtitlesAtOpen: openSubtitleSelection.sidecarsAtOpen,
         shouldContinue: isCurrent,
         onOpening: onOpening,
@@ -1211,5 +1216,53 @@ extension _VideoPlayerOpenMethods on VideoPlayerScreenState {
     );
 
     return true;
+  }
+
+  Future<void> _ensureAutoPlayAfterFileLoaded({
+    required Player currentPlayer,
+    required PlaybackOpenOutcome outcome,
+    required bool Function() isCurrent,
+  }) async {
+    final loaded = await outcome.fileLoaded;
+    if (!loaded) return;
+    await _resumeIfUnexpectedlyPaused(currentPlayer: currentPlayer, isCurrent: isCurrent, stage: 'file-loaded');
+  }
+
+  /// Re-applies play when an open that requested immediate playback finishes
+  /// loading with the backend still paused (for example after an in-place
+  /// episode swap paused the outgoing item before a slow resolve/load).
+  /// Never overrides an explicit user pause, Watch Together, profile hold, or
+  /// automotive restriction.
+  Future<void> _resumeIfUnexpectedlyPaused({
+    required Player currentPlayer,
+    required bool Function() isCurrent,
+    required String stage,
+  }) async {
+    if (!isCurrent() ||
+        _hasFatalPlaybackError ||
+        !_playbackIntentShouldPlay ||
+        !automotivePlaybackAllowedNow() ||
+        _playbackHeldForProfileSelection ||
+        currentPlayer.state.playing) {
+      return;
+    }
+    final String? pausedProperty;
+    try {
+      pausedProperty = await currentPlayer.getProperty('pause');
+    } catch (e) {
+      appLogger.d('Auto-play recovery: could not read pause property at $stage', error: e);
+      return;
+    }
+    if (pausedProperty != 'yes') return;
+    if (!isCurrent() ||
+        _hasFatalPlaybackError ||
+        !_playbackIntentShouldPlay ||
+        !automotivePlaybackAllowedNow() ||
+        _playbackHeldForProfileSelection ||
+        currentPlayer.state.playing) {
+      return;
+    }
+    appLogger.w('Auto-play recovery: backend remained paused at $stage; resuming playback');
+    _dispatchPlaybackIntent(_playWithPlaybackIntent(currentPlayer), source: 'Open auto-play recovery ($stage)');
   }
 }

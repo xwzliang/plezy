@@ -762,6 +762,12 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   final PlaybackTransitionGate _transitionGate = PlaybackTransitionGate();
   bool _playbackIntentShouldPlay = true;
 
+  /// Whether the current open attempt requested immediate playback (not held
+  /// paused by the caller, Watch Together, or a frame-rate startup gate).
+  /// Used to recover if the backend finishes loading a slow replacement still
+  /// paused while playback intent remains playing.
+  bool _autoPlayExpectedForAttempt = false;
+
   int _pendingSubtitleCycleCount = 0;
   bool _subtitleCycleDrainActive = false;
 
@@ -1179,6 +1185,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// mutation drain at their replacement-open boundary.
   _PlaybackAttempt _beginPlaybackAttempt(Player currentPlayer, {bool isMediaReload = false}) {
     _playbackAttempt?.outcome.abort('superseded by a newer playback attempt');
+    _autoPlayExpectedForAttempt = false;
     final trackMutationDrain = _trackManager?.invalidatePendingSelection() ?? Future<void>.value();
     final previousGeneration = _transitionGate.generation;
     final generation = _transitionGate.beginGeneration(isMediaReload: isMediaReload);

@@ -801,6 +801,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
         _episode.lastReloadFailureReason = e is PlaybackException ? e.reason : null;
         _episode.completionLatch.reset();
         if (!didOpenReplacement) {
+          _autoPlayExpectedForAttempt = false;
           // Nothing was opened: the previous session is still committed, so
           // only the eagerly-set identity needs restoring before resuming.
           _currentMetadata = previousMetadata;
