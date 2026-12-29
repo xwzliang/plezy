@@ -358,6 +358,11 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
   /// release) arms track selection without playing, the same way a Watch
   /// Together-owned start does. The caller owns starting playback.
   ///
+  /// [forceAutoStart] treats this reload as intending to play even when the
+  /// outgoing item was paused (for example an explicit Next Episode action).
+  /// Watch Together, [startPaused], automotive restrictions, and profile
+  /// holds still win.
+  ///
   /// The returned [MediaReloadOutcome] tells the caller what actually
   /// happened: only [MediaReloadOutcome.failed] means the previous session
   /// is still on screen with its (possibly dead) stream; user feedback for
@@ -382,6 +387,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     SubtitlePreference? preservedSecondarySubtitleTrack,
     SubtitlePreference? preferredSubtitleTrackOverride,
     bool startPaused = false,
+    bool forceAutoStart = false,
     bool useCurrentAudioStreamSelection = true,
     bool showErrorUi = true,
     bool? forceTranscode,
@@ -491,12 +497,22 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       }
 
       final shouldAutoStart = shouldAutoStartReloadedMedia(
-        wasPlayingBeforeReload: wasPlayingBeforeReload,
+        wasPlayingBeforeReload: wasPlayingBeforeReload || forceAutoStart,
         watchTogetherOwnsStart: wtOwnsStart,
         startPaused: startPaused,
       );
 
       if (!isCurrentReload()) return MediaReloadOutcome.superseded;
+
+      final promotedPlayIntent =
+          forceAutoStart &&
+          shouldAutoStart &&
+          !_playbackIntentShouldPlay &&
+          automotivePlaybackAllowedNow() &&
+          !_playbackHeldForProfileSelection;
+      if (promotedPlayIntent) {
+        _playbackIntentShouldPlay = true;
+      }
 
       final targetMediaIndex = selectedMediaIndex ?? _effectiveSelectedMediaIndex;
       final targetQualityPreset = qualityPreset ?? _selectedQualityPreset;
@@ -802,6 +818,9 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
         _episode.completionLatch.reset();
         if (!didOpenReplacement) {
           _autoPlayExpectedForAttempt = false;
+          if (promotedPlayIntent) {
+            _playbackIntentShouldPlay = wasPlayingBeforeReload;
+          }
           // Nothing was opened: the previous session is still committed, so
           // only the eagerly-set identity needs restoring before resuming.
           _currentMetadata = previousMetadata;

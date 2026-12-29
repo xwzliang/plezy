@@ -65,7 +65,7 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
       _episode.showPlayNextDialog = false;
     });
 
-    final outcome = await _navigateToEpisode(_episode.next!);
+    final outcome = await _navigateToEpisode(_episode.next!, forceAutoStart: true);
     if (outcome == MediaReloadOutcome.failed) {
       _presentPlayNextRetryPrompt(wasAtCompletion: wasAtCompletion);
     }
@@ -139,7 +139,7 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
   /// in-place swap (previous session still on screen) from rejected or
   /// superseded attempts. The screen-replacement fallback reports
   /// [MediaReloadOutcome.rejected]: no in-place reload ran.
-  Future<MediaReloadOutcome> _navigateToEpisode(MediaItem episodeMetadata) async {
+  Future<MediaReloadOutcome> _navigateToEpisode(MediaItem episodeMetadata, {bool forceAutoStart = false}) async {
     _episode.lastReloadFailureReason = null;
     final currentPlayer = player;
     if (currentPlayer == null) {
@@ -198,6 +198,7 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
         preservedAudioTrack: _sessionAudioPreference,
         preservedSubtitleTrack: primarySubtitlePreference,
         preservedSecondarySubtitleTrack: secondarySubtitlePreference,
+        forceAutoStart: forceAutoStart,
         reason: 'episode navigation',
       );
     } catch (e, stackTrace) {
