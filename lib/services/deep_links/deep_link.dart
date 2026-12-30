@@ -12,8 +12,9 @@ import '../system_shelf_service.dart';
 ///
 /// ```text
 /// plezy://open
-/// plezy://play?server=<serverId>&id=<itemId>[&mode=next|shuffle]
-/// plezy://play?type=movie|show&tmdb=<n>|tvdb=<n>|imdb=tt<n>|plex=<hash>[&mode=next|shuffle]
+/// plezy://play?server=<serverId>&id=<itemId>[&mode=next|newest|shuffle]
+/// plezy://play?type=movie|show&tmdb=<n>|tvdb=<n>|imdb=tt<n>|plex=<hash>[&mode=next|newest|shuffle]
+/// plezy://play?type=show&title=<query>[&server=<serverId>][&mode=next|newest|shuffle]
 /// plezy://play?content_id=plezy_<serverId>_<itemId>      (launcher shelf rows)
 /// plezy://live?channel=<channel>[&server=<serverId>][&start=beginning|live]
 /// plezy://external-player/<result>/<session>?...           (external player return links)
@@ -76,8 +77,11 @@ final class OpenLink extends DeepLink {
 /// How a link to a show or season picks what to play.
 enum PlayMode {
   /// The episode the viewer is on: the On Deck/Next Up episode, otherwise
-  /// the first episode.
+  /// the first unwatched episode, otherwise the first episode.
   next,
+
+  /// The most recently aired / highest-numbered unwatched episode.
+  newest,
 
   /// Every episode of the show in random order.
   shuffle,
@@ -97,6 +101,7 @@ final class PlayLink extends DeepLink {
   static PlayLink? _parse(Map<String, String> params, String? profile) {
     final mode = switch (_param(params, 'mode')?.toLowerCase()) {
       null || 'next' => PlayMode.next,
+      'newest' || 'latest' => PlayMode.newest,
       'shuffle' => PlayMode.shuffle,
       _ => null,
     };
@@ -125,7 +130,8 @@ sealed class PlayTarget {
 
     final server = _param(params, 'server');
     final id = _param(params, 'id');
-    if (server != null || id != null) {
+    final title = _param(params, 'title');
+    if (id != null || (server != null && title == null)) {
       // Item ids are per server, so an id means nothing without its server.
       if (server == null || id == null) return null;
       return ItemPlayTarget(serverId: ServerId(server), itemId: id);
@@ -134,9 +140,13 @@ sealed class PlayTarget {
     final kind = switch (_param(params, 'type')?.toLowerCase()) {
       'movie' => MediaKind.movie,
       'show' => MediaKind.show,
+      null when title != null => MediaKind.show,
       _ => null,
     };
     if (kind == null) return null;
+    if (kind == MediaKind.show && title != null) {
+      return TitlePlayTarget(kind: kind, title: title, serverId: serverIdOrNull(server));
+    }
     final tmdb = _param(params, 'tmdb');
     final tvdb = _param(params, 'tvdb');
     final imdb = _param(params, 'imdb');
@@ -210,6 +220,25 @@ final class CatalogPlayTarget extends PlayTarget {
 
   @override
   int get hashCode => Object.hash(kind, ids.tmdb, ids.tvdb, ids.imdb, plexHash);
+}
+
+/// A show identified by name, resolved with fuzzy matching across libraries.
+final class TitlePlayTarget extends PlayTarget {
+  const TitlePlayTarget({required this.kind, required this.title, this.serverId}) : assert(kind == MediaKind.show);
+
+  final MediaKind kind;
+  final String title;
+  final ServerId? serverId;
+
+  @override
+  Map<String, String> get _params => {'type': kind.id, 'title': title, 'server': ?serverId};
+
+  @override
+  bool operator ==(Object other) =>
+      other is TitlePlayTarget && other.kind == kind && other.title == title && other.serverId == serverId;
+
+  @override
+  int get hashCode => Object.hash(kind, title, serverId);
 }
 
 /// `plezy://live`: tune a live TV channel.

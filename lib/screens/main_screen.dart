@@ -59,6 +59,7 @@ import '../services/companion_remote/companion_remote_receiver.dart';
 import '../services/fullscreen_state_manager.dart';
 import '../providers/companion_remote_provider.dart';
 import '../utils/desktop_window_padding.dart';
+import '../services/cli_ipc_service.dart';
 import '../services/deep_links/deep_link_launcher.dart';
 import '../services/deep_links/deep_link_service.dart';
 import '../widgets/music/mini_player.dart';
@@ -876,6 +877,7 @@ class _MainScreenState extends State<MainScreen>
   }
 
   DeepLinkSession? _deepLinkSession;
+  CliIpcSession? _cliIpcSession;
 
   /// Acts on `plezy://` links for this profile session ([DeepLinkService]).
   void _attachDeepLinks() {
@@ -887,10 +889,20 @@ class _MainScreenState extends State<MainScreen>
       },
     );
     DeepLinkService.instance.attach(session);
+    final cliSession = _cliIpcSession ??= CliIpcSession(
+      handle: (request) async {
+        if (!mounted) {
+          return {'ok': false, 'error': 'not_ready', 'message': 'Plezy session is not active.'};
+        }
+        return handleCliIpcCommand(context, request, isOffline: _isOffline);
+      },
+    );
+    CliIpcService.instance.attach(cliSession);
   }
 
   void _detachDeepLinks() {
     if (_deepLinkSession case final session?) DeepLinkService.instance.detach(session);
+    if (_cliIpcSession case final session?) CliIpcService.instance.detach(session);
   }
 
   Future<void> _checkForUpdatesOnStartup() async {

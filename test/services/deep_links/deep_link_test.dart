@@ -109,6 +109,13 @@ void main() {
           target: CatalogPlayTarget(kind: MediaKind.show, plexHash: '5d9c086c46115600200aa2fe'),
           mode: PlayMode.shuffle,
         ),
+        PlayLink(
+          target: TitlePlayTarget(kind: MediaKind.show, title: 'Breaking Bad', serverId: ServerId('srv 1')),
+          mode: PlayMode.newest,
+        ),
+        const PlayLink(
+          target: TitlePlayTarget(kind: MediaKind.show, title: 'Frieren'),
+        ),
         LiveLink(channel: 'KNTV & co', serverId: ServerId('abc'), startPosition: LiveTvStartPosition.live),
       ];
       for (final link in links) {

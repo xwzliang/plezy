@@ -82,6 +82,7 @@ class _Servers extends ChangeNotifier {
 
   /// Plex Discover; null when no Plex account is signed in.
   Future<String?> Function(CatalogPlayTarget target)? plexHash;
+  List<MediaItem> seriesCandidates = const [];
 
   void add(_Client client, {bool online = true}) {
     clients[client.serverId] = client;
@@ -107,6 +108,7 @@ class _Servers extends ChangeNotifier {
       },
       downloadedItem: (serverId, itemId) => downloads['$serverId:$itemId'],
       resolvePlexHash: plexHash,
+      findSeriesByTitle: (query, {serverId}) async => seriesCandidates,
     ),
     serverWait: serverWait,
   );
@@ -305,6 +307,40 @@ void main() {
         ..plexHash = (_) async => throw StateError('discover down');
       expect(await servers.resolver().resolve(_movieLink), _plays('a1'));
       expect(servers.catalogQueries.single.plexGuid, isNull);
+    });
+  });
+
+  group('title play links', () {
+    test('fuzzy matches series title and resolves next or newest unwatched episode', () async {
+      final a = _Client('a')
+        ..descendants['show-bb'] = [
+          _item('s1e1', MediaKind.episode, 'a', season: 1, episode: 1, viewCount: 1),
+          _item('s1e2', MediaKind.episode, 'a', season: 1, episode: 2, viewCount: 0),
+          _item('s1e3', MediaKind.episode, 'a', season: 1, episode: 3, viewCount: 0),
+        ];
+      servers
+        ..add(a)
+        ..seriesCandidates = [testMediaItem(id: 'show-bb', kind: MediaKind.show, title: 'Breaking Bad', serverId: 'a')];
+
+      const nextLink = PlayLink(
+        target: TitlePlayTarget(kind: MediaKind.show, title: 'brkng bd'),
+      );
+      const newestLink = PlayLink(
+        target: TitlePlayTarget(kind: MediaKind.show, title: 'brkng bd'),
+        mode: PlayMode.newest,
+      );
+      expect(await servers.resolver().resolve(nextLink), _plays('s1e2'));
+      expect(await servers.resolver().resolve(newestLink), _plays('s1e3'));
+    });
+
+    test('returns notFound when no series matches title', () async {
+      servers
+        ..add(_Client('a'))
+        ..seriesCandidates = [testMediaItem(id: 'show-bb', kind: MediaKind.show, title: 'Breaking Bad', serverId: 'a')];
+      const link = PlayLink(
+        target: TitlePlayTarget(kind: MediaKind.show, title: 'zzzz'),
+      );
+      expect(await servers.resolver().resolve(link), _fails(PlayLinkFailureReason.notFound));
     });
   });
 }

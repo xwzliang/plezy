@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/episode_collection.dart';
 import '../../media/ids.dart';
+import '../../media/library_query.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_server_client.dart';
+import '../../media/series_matcher.dart';
 import '../../models/livetv_channel.dart';
 import '../../providers/catalog_sources_provider.dart';
 import '../../providers/download_provider.dart';
@@ -67,6 +69,7 @@ Future<void> _launchPlayLink(BuildContext context, PlayLink link, {required bool
       resolvePlexHash: plexCatalog == null
           ? null
           : (target) async => (await plexCatalog.resolveItemIds(target.kind, target.ids))?.plex,
+      findSeriesByTitle: (query, {serverId}) => collectFuzzySeriesCandidates(multiServer, query, serverId: serverId),
     ),
     // An offline session has no server to wait for.
     serverWait: isOffline ? Duration.zero : deepLinkServerWait,
@@ -139,6 +142,7 @@ class PlayLinkSources {
     required this.findCatalogCopies,
     required this.downloadedItem,
     this.resolvePlexHash,
+    this.findSeriesByTitle,
   });
 
   final MediaServerClient? Function(ServerId serverId) clientFor;
@@ -159,6 +163,10 @@ class PlayLinkSources {
   /// agent by catalogue id, so a link without `plex=` finds the title on
   /// Plex through this. Absent when no Plex account is signed in.
   final Future<String?> Function(CatalogPlayTarget target)? resolvePlexHash;
+
+  /// Collects candidate TV shows across connected servers for fuzzy title
+  /// matching (scoped to [serverId] when provided).
+  final Future<List<MediaItem>> Function(String query, {ServerId? serverId})? findSeriesByTitle;
 }
 
 typedef _Copy = ({MediaServerClient client, MediaItem item});
@@ -173,6 +181,7 @@ class PlayLinkResolver {
   Future<PlayLinkResolution> resolve(PlayLink link) => switch (link.target) {
     final ItemPlayTarget target => _resolveItem(target, link.mode),
     final CatalogPlayTarget target => _resolveCatalog(target, link.mode),
+    final TitlePlayTarget target => _resolveTitle(target, link.mode),
   };
 
   Future<PlayLinkResolution> _resolveItem(ItemPlayTarget target, PlayMode mode) async {
@@ -241,6 +250,11 @@ class PlayLinkResolver {
 
     if (mode == PlayMode.shuffle) return PlayLinkShuffle(copies.first.item);
 
+    if (mode == PlayMode.newest) {
+      final first = copies.first;
+      return _firstEpisode(first.client, first.item, newest: true);
+    }
+
     // Next: the copy being watched, and of several the one watched last.
     final onDeck = await Future.wait([for (final copy in copies) _onDeck(copy)]);
     final watching = onDeck.where((r) => r.episode != null).toList();
@@ -249,7 +263,37 @@ class PlayLinkResolver {
       return PlayLinkItem(_onServer(latest.episode!, _serverOf(latest.copy)));
     }
     final first = copies.first;
-    return _firstEpisode(first.client, first.item);
+    return _firstEpisode(first.client, first.item, preferUnwatched: true);
+  }
+
+  Future<PlayLinkResolution> _resolveTitle(TitlePlayTarget target, PlayMode mode) async {
+    final findSeries = sources.findSeriesByTitle;
+    if (findSeries == null) return const PlayLinkFailure(PlayLinkFailureReason.notFound);
+
+    final targetServer = target.serverId;
+    bool ready() => targetServer == null
+        ? sources.hasOnlineServers()
+        : sources.isServerOnline(targetServer) && sources.clientFor(targetServer) != null;
+    if (!await waitForServers(sources.serversChanged, ready, timeout: serverWait)) {
+      return const PlayLinkFailure(PlayLinkFailureReason.serverUnavailable);
+    }
+
+    final List<MediaItem> candidates;
+    try {
+      candidates = await findSeries(target.title, serverId: targetServer);
+    } catch (e, stackTrace) {
+      appLogger.w('Play link: title search for "${target.title}" failed', error: e, stackTrace: stackTrace);
+      return const PlayLinkFailure(PlayLinkFailureReason.serverUnavailable);
+    }
+
+    final matches = matchSeriesByName(candidates, target.title, limit: 5);
+    if (matches.isEmpty) return const PlayLinkFailure(PlayLinkFailureReason.notFound);
+
+    final show = matches.first.show;
+    final serverId = serverIdOrNull(show.serverId);
+    final client = serverId == null ? null : sources.clientFor(serverId);
+    if (client == null) return const PlayLinkFailure(PlayLinkFailureReason.serverUnavailable);
+    return _forItem(client, _onServer(show, serverId!), mode);
   }
 
   /// [target] with the Plex GUID hash Discover has for its catalogue ids, or
@@ -294,22 +338,27 @@ class PlayLinkResolver {
         return PlayLinkItem(item);
       case MediaKind.show || MediaKind.season:
         if (mode == PlayMode.shuffle) return PlayLinkShuffle(item);
+        if (mode == PlayMode.newest) {
+          return _firstEpisode(client, item, newest: true);
+        }
         if (item.kind == MediaKind.show) {
           final onDeck = (await _onDeck((client: client, item: item))).episode;
           if (onDeck != null) return PlayLinkItem(_onServer(onDeck, ServerId(item.serverId!)));
         }
-        return _firstEpisode(client, item, preferUnwatched: item.kind == MediaKind.season);
+        return _firstEpisode(client, item, preferUnwatched: true);
       default:
         return const PlayLinkFailure(PlayLinkFailureReason.unsupportedItem);
     }
   }
 
-  /// The first episode of [container] (specials last), or with
-  /// [preferUnwatched] the first one not yet watched.
+  /// The first episode of [container] (specials last), with
+  /// [preferUnwatched] selecting the first unwatched episode, or [newest]
+  /// selecting the highest-numbered / latest-aired unwatched episode.
   Future<PlayLinkResolution> _firstEpisode(
     MediaServerClient client,
     MediaItem container, {
     bool preferUnwatched = false,
+    bool newest = false,
   }) async {
     final List<MediaItem> episodes;
     try {
@@ -318,11 +367,87 @@ class PlayLinkResolver {
       appLogger.w('Play link: episodes of ${container.globalKey} failed', error: e, stackTrace: stackTrace);
       return const PlayLinkFailure(PlayLinkFailureReason.serverUnavailable);
     }
-    final ordered = episodes.where((e) => e.kind == MediaKind.episode).toList()..sort(compareEpisodesSpecialsLast);
-    final episode = (preferUnwatched ? firstUnwatchedEpisode(ordered) : null) ?? ordered.firstOrNull;
+    final episode = newest
+        ? pickLatestUnwatchedEpisode(episodes, newest: true)
+        : (preferUnwatched ? pickLatestUnwatchedEpisode(episodes) : _firstOrderedEpisode(episodes));
     if (episode == null) return const PlayLinkFailure(PlayLinkFailureReason.notFound);
     return PlayLinkItem(_onServer(episode, ServerId(container.serverId!)));
   }
+
+  MediaItem? _firstOrderedEpisode(List<MediaItem> episodes) {
+    final ordered = episodes.where((e) => e.kind == MediaKind.episode).toList()..sort(compareEpisodesSpecialsLast);
+    return ordered.firstOrNull;
+  }
+}
+
+/// Collects candidate TV shows across connected servers for fuzzy matching.
+///
+/// Runs the fast server search first; if no strong hit (`>= 0.85`) is returned
+/// (common for typos such as `"brkng bd"`), scans TV show libraries on each
+/// matching online server so client-side fuzzy matching can find the series.
+Future<List<MediaItem>> collectFuzzySeriesCandidates(
+  MultiServerProvider multiServer,
+  String query, {
+  ServerId? serverId,
+  bool forceFullScan = false,
+}) async {
+  final candidates = <String, MediaItem>{};
+
+  void addShow(MediaItem item) {
+    if (item.kind != MediaKind.show) return;
+    if (serverId != null && item.serverId != serverId) return;
+    candidates[item.globalKey] = item;
+  }
+
+  if (!forceFullScan && query.trim().isNotEmpty) {
+    try {
+      final result = await multiServer.aggregationService.searchAcrossServers(query, limit: 50);
+      for (final hit in result.candidates) {
+        addShow(hit);
+      }
+    } catch (e, stackTrace) {
+      appLogger.w('Fuzzy series search across servers failed for "$query"', error: e, stackTrace: stackTrace);
+    }
+  }
+
+  final currentMatches = matchSeriesByName(candidates.values.toList(), query, limit: 1);
+  if (!forceFullScan && currentMatches.isNotEmpty && currentMatches.first.score >= 0.85) {
+    return candidates.values.toList();
+  }
+
+  final serverIds = serverId != null
+      ? [serverId]
+      : multiServer.onlineServerIds.map(ServerId.new).toList(growable: false);
+
+  await Future.wait([
+    for (final sid in serverIds)
+      () async {
+        final client = multiServer.getClientForServer(sid);
+        if (client == null) return;
+        try {
+          final libraries = await client.fetchLibraries();
+          final showLibs = libraries.where((lib) => lib.kind == MediaKind.show || lib.kind == MediaKind.unknown);
+          for (final lib in showLibs) {
+            final shows = await drainPages<MediaItem>(
+              (start, size) => client.fetchLibraryPagedContent(
+                lib.id,
+                libraryKind: MediaKind.show,
+                query: LibraryQuery(kind: MediaKind.show, offset: start, limit: size),
+              ),
+              pageSize: 200,
+              stopOnShortPage: true,
+            );
+            for (final show in shows) {
+              addShow(show.serverId == null ? show.copyWith(serverId: sid) : show);
+            }
+          }
+        } catch (e, stackTrace) {
+          appLogger.w('Fuzzy series library scan failed on $sid', error: e, stackTrace: stackTrace);
+        }
+      }(),
+  ]);
+
+  return candidates.values.toList();
 }
 
 /// Waits up to [timeout] for [ready], re-checking whenever [changes]
