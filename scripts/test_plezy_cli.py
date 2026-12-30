@@ -69,6 +69,9 @@ class PlezyCliTests(unittest.TestCase):
         self.assertIn("mode=newest", uri)
         self.assertIn("server=s1", uri)
         self.assertIn("profile=Kids", uri)
+        self.assertIn("fullscreen=1", uri)
+        windowed_uri = plezy_cli.build_deep_link("Breaking Bad", fullscreen=False)
+        self.assertNotIn("fullscreen=", windowed_uri)
 
     def test_play_over_unix_socket(self):
         with tempfile.TemporaryDirectory(prefix="pz-") as tmp:
@@ -94,7 +97,32 @@ class PlezyCliTests(unittest.TestCase):
             play_req = [r for r in srv.received if r["command"] == "play"][0]
             self.assertEqual(play_req["query"], "brkng bd")
             self.assertEqual(play_req["mode"], "newest")
+            self.assertTrue(play_req["fullscreen"])
             self.assertIn('Playing: Breaking Bad (2008) [Home] — S02E05 "Breakage"', stdout.getvalue())
+
+    def test_windowed_flag_disables_fullscreen(self):
+        with tempfile.TemporaryDirectory(prefix="pz-") as tmp:
+            sock_path = Path(tmp) / "cli.sock"
+
+            def handler(req):
+                if req["command"] == "ping":
+                    return {"ok": True, "action": "ping", "ready": True}
+                return {
+                    "ok": True,
+                    "action": "play",
+                    "mode": req["mode"],
+                    "fullscreen": req["fullscreen"],
+                    "show": {"id": "bb", "title": "Breaking Bad"},
+                    "episode": {"id": "e1", "title": "Pilot", "code": "S01E01"},
+                }
+
+            with _MockUnixServer(sock_path, handler) as srv:
+                with redirect_stdout(io.StringIO()):
+                    code = plezy_cli.run(["Breaking", "Bad", "--windowed", "--socket", str(sock_path), "--no-launch"])
+
+            self.assertEqual(code, 0)
+            play_req = [r for r in srv.received if r["command"] == "play"][0]
+            self.assertFalse(play_req["fullscreen"])
 
     def test_not_found_returns_nonzero_and_prints_error(self):
         with tempfile.TemporaryDirectory(prefix="pz-") as tmp:

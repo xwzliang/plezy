@@ -22,6 +22,7 @@ import '../../utils/snackbar_helper.dart';
 import '../../utils/video_player_navigation.dart';
 import '../catalog/plex_catalog_source.dart';
 import '../data_aggregation_service.dart';
+import '../fullscreen_state_manager.dart';
 import '../media_list_playback_launcher.dart';
 import 'deep_link.dart';
 
@@ -87,9 +88,19 @@ Future<void> _launchPlayLink(BuildContext context, PlayLink link, {required bool
     case PlayLinkItem(:final item, :final offline):
       // Completes when the player closes. An open player is replaced.
       unawaited(navigateToVideoPlayer(context, metadata: item, isOffline: offline));
+      if (link.fullscreen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(FullscreenStateManager().enterFullscreen());
+        });
+      }
     case PlayLinkShuffle(:final item):
       // Reports its own failures.
       unawaited(MediaListPlaybackLauncher.forItem(context, item).launchShuffledShow(metadata: item));
+      if (link.fullscreen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(FullscreenStateManager().enterFullscreen());
+        });
+      }
   }
 }
 

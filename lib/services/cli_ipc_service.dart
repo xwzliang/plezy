@@ -18,6 +18,7 @@ import '../utils/platform_detector.dart';
 import '../utils/video_player_navigation.dart';
 import 'deep_links/deep_link.dart';
 import 'deep_links/deep_link_launcher.dart';
+import 'fullscreen_state_manager.dart';
 import 'media_list_playback_launcher.dart';
 
 /// Active profile session attached to [CliIpcService].
@@ -231,6 +232,7 @@ Future<Map<String, Object?>> handleCliIpcCommand(
     return {'ok': false, 'error': 'invalid_mode', 'message': 'Invalid mode "$modeRaw" (use next, newest, or shuffle).'};
   }
   final dryRun = request['dryRun'] == true;
+  final fullscreen = request['fullscreen'] != false;
   final limit = (request['limit'] is int && (request['limit'] as int) > 0) ? (request['limit'] as int) : 5;
 
   if (isOffline) {
@@ -286,6 +288,7 @@ Future<Map<String, Object?>> handleCliIpcCommand(
       await _bringWindowToFront();
       if (context.mounted) {
         unawaited(MediaListPlaybackLauncher.forItem(context, show).launchShuffledShow(metadata: show));
+        if (fullscreen) _scheduleEnterFullscreen();
       }
     }
     return {
@@ -293,6 +296,7 @@ Future<Map<String, Object?>> handleCliIpcCommand(
       'action': 'play',
       'mode': mode.name,
       'dryRun': dryRun,
+      'fullscreen': fullscreen,
       'show': _serializeShowMatch(bestMatch),
       'matches': serializedMatches,
     };
@@ -346,6 +350,7 @@ Future<Map<String, Object?>> handleCliIpcCommand(
     await _bringWindowToFront();
     if (context.mounted) {
       unawaited(navigateToVideoPlayer(context, metadata: episode, isOffline: false));
+      if (fullscreen) _scheduleEnterFullscreen();
     }
   }
 
@@ -354,6 +359,7 @@ Future<Map<String, Object?>> handleCliIpcCommand(
     'action': 'play',
     'mode': mode.name,
     'dryRun': dryRun,
+    'fullscreen': fullscreen,
     'show': _serializeShowMatch(bestMatch),
     'episode': _serializeEpisode(episode),
     'matches': serializedMatches,
@@ -397,4 +403,11 @@ Future<void> _bringWindowToFront() async {
   } catch (e) {
     appLogger.d('CLI IPC could not focus window: $e');
   }
+}
+
+void _scheduleEnterFullscreen() {
+  if (!PlatformDetector.isDesktopOS()) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(FullscreenStateManager().enterFullscreen());
+  });
 }

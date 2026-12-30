@@ -12,9 +12,9 @@ import '../system_shelf_service.dart';
 ///
 /// ```text
 /// plezy://open
-/// plezy://play?server=<serverId>&id=<itemId>[&mode=next|newest|shuffle]
-/// plezy://play?type=movie|show&tmdb=<n>|tvdb=<n>|imdb=tt<n>|plex=<hash>[&mode=next|newest|shuffle]
-/// plezy://play?type=show&title=<query>[&server=<serverId>][&mode=next|newest|shuffle]
+/// plezy://play?server=<serverId>&id=<itemId>[&mode=next|newest|shuffle][&fullscreen=1]
+/// plezy://play?type=movie|show&tmdb=<n>|tvdb=<n>|imdb=tt<n>|plex=<hash>[&mode=next|newest|shuffle][&fullscreen=1]
+/// plezy://play?type=show&title=<query>[&server=<serverId>][&mode=next|newest|shuffle][&fullscreen=1]
 /// plezy://play?content_id=plezy_<serverId>_<itemId>      (launcher shelf rows)
 /// plezy://live?channel=<channel>[&server=<serverId>][&start=beginning|live]
 /// plezy://external-player/<result>/<session>?...           (external player return links)
@@ -89,7 +89,7 @@ enum PlayMode {
 
 /// `plezy://play`: play one title.
 final class PlayLink extends DeepLink {
-  const PlayLink({required this.target, this.mode = PlayMode.next, super.profile});
+  const PlayLink({required this.target, this.mode = PlayMode.next, this.fullscreen = false, super.profile});
 
   static const host = 'play';
 
@@ -97,6 +97,9 @@ final class PlayLink extends DeepLink {
 
   /// Used when the target is a show or season; movies and episodes ignore it.
   final PlayMode mode;
+
+  /// When true on desktop, enters fullscreen after playback starts.
+  final bool fullscreen;
 
   static PlayLink? _parse(Map<String, String> params, String? profile) {
     final mode = switch (_param(params, 'mode')?.toLowerCase()) {
@@ -106,14 +109,24 @@ final class PlayLink extends DeepLink {
       _ => null,
     };
     if (mode == null) return null;
+    final fullscreen = switch (_param(params, 'fullscreen')?.toLowerCase()) {
+      null || '0' || 'false' || 'no' => false,
+      '1' || 'true' || 'yes' => true,
+      _ => null,
+    };
+    if (fullscreen == null) return null;
     final target = PlayTarget._parse(params);
     if (target == null) return null;
-    return PlayLink(target: target, mode: mode, profile: profile);
+    return PlayLink(target: target, mode: mode, fullscreen: fullscreen, profile: profile);
   }
 
   @override
-  Uri toUri() =>
-      DeepLink._uri(host, {...target._params, if (mode != PlayMode.next) 'mode': mode.name, ..._profileParam});
+  Uri toUri() => DeepLink._uri(host, {
+    ...target._params,
+    if (mode != PlayMode.next) 'mode': mode.name,
+    if (fullscreen) 'fullscreen': '1',
+    ..._profileParam,
+  });
 }
 
 /// What a [PlayLink] names.

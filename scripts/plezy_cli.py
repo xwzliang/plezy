@@ -72,6 +72,7 @@ def build_deep_link(
     mode: str = "next",
     server: str | None = None,
     profile: str | None = None,
+    fullscreen: bool = True,
 ) -> str:
     params: dict[str, str] = {"type": "show", "title": query}
     if mode != "next":
@@ -80,6 +81,8 @@ def build_deep_link(
         params["server"] = server
     if profile:
         params["profile"] = profile
+    if fullscreen:
+        params["fullscreen"] = "1"
     return "plezy://play?" + urllib.parse.urlencode(params)
 
 
@@ -189,6 +192,14 @@ def build_parser() -> argparse.ArgumentParser:
     play.set_defaults(mode="next")
     play.add_argument("--server", help="Restrict matching to a specific server ID.")
     play.add_argument("--profile", help="Switch to this profile before playing (uses plezy:// link).")
+    play.add_argument(
+        "--windowed",
+        "--no-fullscreen",
+        dest="fullscreen",
+        action="store_false",
+        default=True,
+        help="Start playback in a window instead of fullscreen.",
+    )
     play.add_argument("--dry-run", action="store_true", help="Show the matched series and episode without playing.")
     play.add_argument("--limit", type=int, default=5, help="Max fuzzy match candidates returned.")
     play.add_argument("--json", action="store_true", help="Output raw JSON response.")
@@ -260,7 +271,13 @@ def run(argv: list[str] | None = None) -> int:
     # When a profile switch is requested for play, route through plezy:// so the
     # GUI handles profile selection/PIN prompting before resolving the title.
     if args.command == "play" and args.profile and not args.dry_run:
-        uri = build_deep_link(query, mode=args.mode, server=args.server, profile=args.profile)
+        uri = build_deep_link(
+            query,
+            mode=args.mode,
+            server=args.server,
+            profile=args.profile,
+            fullscreen=bool(args.fullscreen),
+        )
         open_deep_link(uri)
         if args.json:
             print(json.dumps({"ok": True, "action": "deep_link", "uri": uri}))
@@ -278,7 +295,7 @@ def run(argv: list[str] | None = None) -> int:
         # Fallback to plezy:// for play requests when the socket did not come up
         # (e.g. cold launch of an older installed app bundle).
         if args.command == "play" and not args.dry_run and not args.no_launch:
-            uri = build_deep_link(query, mode=args.mode, server=args.server)
+            uri = build_deep_link(query, mode=args.mode, server=args.server, fullscreen=bool(args.fullscreen))
             try:
                 open_deep_link(uri)
                 if args.json:
@@ -305,6 +322,7 @@ def run(argv: list[str] | None = None) -> int:
     if args.command == "play":
         payload["mode"] = args.mode
         payload["dryRun"] = bool(args.dry_run)
+        payload["fullscreen"] = bool(args.fullscreen)
 
     try:
         resp = send_ipc_request(payload, socket_path, timeout=args.timeout)

@@ -115,6 +115,7 @@ void main() {
         ),
         const PlayLink(
           target: TitlePlayTarget(kind: MediaKind.show, title: 'Frieren'),
+          fullscreen: true,
         ),
         LiveLink(channel: 'KNTV & co', serverId: ServerId('abc'), startPosition: LiveTvStartPosition.live),
       ];
@@ -126,6 +127,7 @@ void main() {
           final play = reparsed! as PlayLink;
           expect(play.target, link.target);
           expect(play.mode, link.mode);
+          expect(play.fullscreen, link.fullscreen);
         }
       }
     });
