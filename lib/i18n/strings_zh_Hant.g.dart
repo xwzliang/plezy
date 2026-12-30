@@ -95,6 +95,7 @@ class TranslationsZhHant extends TranslationsZh with BaseTranslations<AppLocale,
 	@override late final _Translations$seerr$zh_Hant seerr = _Translations$seerr$zh_Hant._(_root);
 	@override late final _Translations$services$zh_Hant services = _Translations$services$zh_Hant._(_root);
 	@override late final _Translations$addServer$zh_Hant addServer = _Translations$addServer$zh_Hant._(_root);
+	@override late final _Translations$episodeSelection$zh_Hant episodeSelection = _Translations$episodeSelection$zh_Hant._(_root);
 }
 
 // Path: fileSources
@@ -2484,6 +2485,50 @@ class _Translations$addServer$zh_Hant extends Translations$addServer$zh {
 	@override String redirectDifferentHost({required Object product}) => '伺服器重新導向至不同的主機。請直接輸入最終的 ${product} URL。';
 	@override String get redirectInsecure => '伺服器從 HTTPS 重新導向至不安全的 URL';
 	@override String redirectUnsupportedEnterFinal({required Object product}) => '伺服器重新導向至不支援的 URL。請直接輸入最終的 ${product} URL。';
+}
+
+// Path: episodeSelection
+class _Translations$episodeSelection$zh_Hant extends Translations$episodeSelection$zh {
+	_Translations$episodeSelection$zh_Hant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+
+	final TranslationsZhHant _root; // ignore: unused_field
+
+	// Translations
+	@override String get select => '選取';
+	@override String get done => '完成';
+	@override String get range => '範圍';
+	@override String get selectAll => '全選';
+	@override String selectedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		zero: '已選 0 集',
+		one: '已選 1 集',
+		other: '已選 ${n} 集',
+	);
+	@override String get markWatched => '標記為已觀看';
+	@override String get markUnwatched => '標記為未觀看';
+	@override String get rangeDialogTitle => '選取集數範圍';
+	@override String get startEpisode => '起始集數';
+	@override String get endEpisode => '結束集數';
+	@override String loadedRangeHint({required Object start, required Object end}) => '已載入集數：${start}–${end}';
+	@override String get invalidRange => '請輸入有效的集數。';
+	@override String get noMatchingEpisodes => '沒有符合此範圍的集數。';
+	@override String markedWatchedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已將 ${n} 集標記為已觀看',
+		other: '已將 ${n} 集標記為已觀看',
+	);
+	@override String markedUnwatchedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已將 ${n} 集標記為未觀看',
+		other: '已將 ${n} 集標記為未觀看',
+	);
+	@override String markedWatchedOfflineCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已將 ${n} 集標記為已觀看（將在連線時同步）',
+		other: '已將 ${n} 集標記為已觀看（將在連線時同步）',
+	);
+	@override String markedUnwatchedOfflineCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已將 ${n} 集標記為未觀看（將在連線時同步）',
+		other: '已將 ${n} 集標記為未觀看（將在連線時同步）',
+	);
+	@override String partialFailure({required Object updated, required Object failed}) => '已更新 ${updated} 集，${failed} 集失敗。';
+	@override String get updateFailed => '無法更新觀看狀態。';
 }
 
 // Path: appIcon.names
@@ -5760,6 +5805,25 @@ extension on TranslationsZhHant {
 			'addServer.redirectDifferentHost' => ({required Object product}) => '伺服器重新導向至不同的主機。請直接輸入最終的 ${product} URL。',
 			'addServer.redirectInsecure' => '伺服器從 HTTPS 重新導向至不安全的 URL',
 			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => '伺服器重新導向至不支援的 URL。請直接輸入最終的 ${product} URL。',
+			'episodeSelection.select' => '選取',
+			'episodeSelection.done' => '完成',
+			'episodeSelection.range' => '範圍',
+			'episodeSelection.selectAll' => '全選',
+			'episodeSelection.selectedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, zero: '已選 0 集', one: '已選 1 集', other: '已選 ${n} 集', ), 
+			'episodeSelection.markWatched' => '標記為已觀看',
+			'episodeSelection.markUnwatched' => '標記為未觀看',
+			'episodeSelection.rangeDialogTitle' => '選取集數範圍',
+			'episodeSelection.startEpisode' => '起始集數',
+			'episodeSelection.endEpisode' => '結束集數',
+			'episodeSelection.loadedRangeHint' => ({required Object start, required Object end}) => '已載入集數：${start}–${end}',
+			'episodeSelection.invalidRange' => '請輸入有效的集數。',
+			'episodeSelection.noMatchingEpisodes' => '沒有符合此範圍的集數。',
+			'episodeSelection.markedWatchedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已將 ${n} 集標記為已觀看', other: '已將 ${n} 集標記為已觀看', ), 
+			'episodeSelection.markedUnwatchedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已將 ${n} 集標記為未觀看', other: '已將 ${n} 集標記為未觀看', ), 
+			'episodeSelection.markedWatchedOfflineCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已將 ${n} 集標記為已觀看（將在連線時同步）', other: '已將 ${n} 集標記為已觀看（將在連線時同步）', ), 
+			'episodeSelection.markedUnwatchedOfflineCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已將 ${n} 集標記為未觀看（將在連線時同步）', other: '已將 ${n} 集標記為未觀看（將在連線時同步）', ), 
+			'episodeSelection.partialFailure' => ({required Object updated, required Object failed}) => '已更新 ${updated} 集，${failed} 集失敗。',
+			'episodeSelection.updateFailed' => '無法更新觀看狀態。',
 			_ => null,
 		};
 	}

@@ -96,6 +96,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$services$en services = Translations$services$en.internal(_root);
 	late final Translations$addServer$en addServer = Translations$addServer$en.internal(_root);
 	late final Translations$deepLinks$en deepLinks = Translations$deepLinks$en.internal(_root);
+	late final Translations$episodeSelection$en episodeSelection = Translations$episodeSelection$en.internal(_root);
 }
 
 // Path: fileSources
@@ -6264,6 +6265,88 @@ class Translations$deepLinks$en {
 	String get copied => 'Link copied';
 }
 
+// Path: episodeSelection
+class Translations$episodeSelection$en {
+	Translations$episodeSelection$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Select'
+	String get select => 'Select';
+
+	/// en: 'Done'
+	String get done => 'Done';
+
+	/// en: 'Range'
+	String get range => 'Range';
+
+	/// en: 'Select all'
+	String get selectAll => 'Select all';
+
+	/// en: '(zero) {0 selected} (one) {1 selected} (other) {${n} selected}'
+	String selectedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		zero: '0 selected',
+		one: '1 selected',
+		other: '${n} selected',
+	);
+
+	/// en: 'Mark watched'
+	String get markWatched => 'Mark watched';
+
+	/// en: 'Mark unwatched'
+	String get markUnwatched => 'Mark unwatched';
+
+	/// en: 'Select Episode Range'
+	String get rangeDialogTitle => 'Select Episode Range';
+
+	/// en: 'Start episode'
+	String get startEpisode => 'Start episode';
+
+	/// en: 'End episode'
+	String get endEpisode => 'End episode';
+
+	/// en: 'Loaded episodes: ${start}–${end}'
+	String loadedRangeHint({required Object start, required Object end}) => 'Loaded episodes: ${start}–${end}';
+
+	/// en: 'Enter valid episode numbers.'
+	String get invalidRange => 'Enter valid episode numbers.';
+
+	/// en: 'No episodes matched this range.'
+	String get noMatchingEpisodes => 'No episodes matched this range.';
+
+	/// en: '(one) {Marked ${n} episode as watched} (other) {Marked ${n} episodes as watched}'
+	String markedWatchedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Marked ${n} episode as watched',
+		other: 'Marked ${n} episodes as watched',
+	);
+
+	/// en: '(one) {Marked ${n} episode as unwatched} (other) {Marked ${n} episodes as unwatched}'
+	String markedUnwatchedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Marked ${n} episode as unwatched',
+		other: 'Marked ${n} episodes as unwatched',
+	);
+
+	/// en: '(one) {Marked ${n} episode as watched (will sync when online)} (other) {Marked ${n} episodes as watched (will sync when online)}'
+	String markedWatchedOfflineCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Marked ${n} episode as watched (will sync when online)',
+		other: 'Marked ${n} episodes as watched (will sync when online)',
+	);
+
+	/// en: '(one) {Marked ${n} episode as unwatched (will sync when online)} (other) {Marked ${n} episodes as unwatched (will sync when online)}'
+	String markedUnwatchedOfflineCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n,
+		one: 'Marked ${n} episode as unwatched (will sync when online)',
+		other: 'Marked ${n} episodes as unwatched (will sync when online)',
+	);
+
+	/// en: 'Updated ${updated}, ${failed} failed.'
+	String partialFailure({required Object updated, required Object failed}) => 'Updated ${updated}, ${failed} failed.';
+
+	/// en: 'Could not update watched status.'
+	String get updateFailed => 'Could not update watched status.';
+}
+
 // Path: appIcon.names
 class Translations$appIcon$names$en {
 	Translations$appIcon$names$en.internal(this._root);
@@ -10574,6 +10657,25 @@ extension on Translations {
 			'deepLinks.openAsProfile' => ({required Object name}) => 'Open as ${name}',
 			'deepLinks.copy' => 'Copy',
 			'deepLinks.copied' => 'Link copied',
+			'episodeSelection.select' => 'Select',
+			'episodeSelection.done' => 'Done',
+			'episodeSelection.range' => 'Range',
+			'episodeSelection.selectAll' => 'Select all',
+			'episodeSelection.selectedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, zero: '0 selected', one: '1 selected', other: '${n} selected', ), 
+			'episodeSelection.markWatched' => 'Mark watched',
+			'episodeSelection.markUnwatched' => 'Mark unwatched',
+			'episodeSelection.rangeDialogTitle' => 'Select Episode Range',
+			'episodeSelection.startEpisode' => 'Start episode',
+			'episodeSelection.endEpisode' => 'End episode',
+			'episodeSelection.loadedRangeHint' => ({required Object start, required Object end}) => 'Loaded episodes: ${start}–${end}',
+			'episodeSelection.invalidRange' => 'Enter valid episode numbers.',
+			'episodeSelection.noMatchingEpisodes' => 'No episodes matched this range.',
+			'episodeSelection.markedWatchedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Marked ${n} episode as watched', other: 'Marked ${n} episodes as watched', ), 
+			'episodeSelection.markedUnwatchedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Marked ${n} episode as unwatched', other: 'Marked ${n} episodes as unwatched', ), 
+			'episodeSelection.markedWatchedOfflineCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Marked ${n} episode as watched (will sync when online)', other: 'Marked ${n} episodes as watched (will sync when online)', ), 
+			'episodeSelection.markedUnwatchedOfflineCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('en'))(n, one: 'Marked ${n} episode as unwatched (will sync when online)', other: 'Marked ${n} episodes as unwatched (will sync when online)', ), 
+			'episodeSelection.partialFailure' => ({required Object updated, required Object failed}) => 'Updated ${updated}, ${failed} failed.',
+			'episodeSelection.updateFailed' => 'Could not update watched status.',
 			_ => null,
 		};
 	}

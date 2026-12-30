@@ -140,6 +140,25 @@ MediaItem? firstUnwatchedEpisode(List<MediaItem> episodes) {
   return null;
 }
 
+/// Returns the global keys of episodes in [episodes] whose episode number
+/// (`index`) falls within `[start, end]` (inclusive). Reversed bounds are
+/// normalized to `[min(start, end), max(start, end)]`. Episodes without an
+/// episode number are skipped.
+Set<String> selectEpisodeKeysInRange(List<MediaItem> episodes, {required int start, required int end}) {
+  final low = start <= end ? start : end;
+  final high = start <= end ? end : start;
+  final selected = <String>{};
+  for (final episode in episodes) {
+    if (episode.kind != MediaKind.episode) continue;
+    final index = episode.index;
+    if (index == null) continue;
+    if (index >= low && index <= high) {
+      selected.add(episode.globalKey);
+    }
+  }
+  return selected;
+}
+
 /// Orders episodes into the **aired watch order**: primarily by air date
 /// ([MediaItem.originallyAvailableAt]), so a Special that aired between two
 /// regular episodes is played between them, as Plex orders an `/allLeaves`

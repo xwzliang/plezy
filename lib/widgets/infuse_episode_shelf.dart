@@ -49,6 +49,8 @@ class InfuseEpisodeShelf extends StatefulWidget {
   final Future<void> Function()? onListRefresh;
   final VoidCallback? onReachEnd;
   final Widget? tail;
+  final bool isSelectionMode;
+  final Set<String> selectedEpisodeKeys;
 
   const InfuseEpisodeShelf({
     super.key,
@@ -64,6 +66,8 @@ class InfuseEpisodeShelf extends StatefulWidget {
     this.onListRefresh,
     this.onReachEnd,
     this.tail,
+    this.isSelectionMode = false,
+    this.selectedEpisodeKeys = const {},
   });
 
   /// Picks the episode to highlight and center:
@@ -190,34 +194,36 @@ class _InfuseEpisodeShelfState extends State<InfuseEpisodeShelf> {
             return false;
           },
           child: HorizontalScrollWithArrows(
-          controller: _scrollController,
-          builder: (controller) => ListView.separated(
-            controller: controller,
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            itemCount: itemCount,
-            separatorBuilder: (_, _) => const SizedBox(width: InfuseEpisodeShelf.cardGap),
-            itemBuilder: (context, index) {
-              if (index == widget.episodes.length) {
-                return Center(child: widget.tail!);
-              }
-              final episode = widget.episodes[index];
-              return InfuseEpisodeCard(
-                episode: episode,
-                client: widget.client,
-                isOffline: widget.isOffline,
-                isNextUp: index == targetIdx && !episode.isWatched,
-                hideSpoilers: hideSpoilers,
-                localPosterPath: widget.localPosterPathFor?.call(episode),
-                focusNode: widget.focusNodeFor?.call(episode, index),
-                onNavigateUp: index == 0 ? widget.onNavigateUpFromFirst : null,
-                onTap: () => widget.onEpisodeTap(episode),
-                onRefresh: widget.onRefresh,
-                onListRefresh: widget.onListRefresh,
-              );
-            },
+            controller: _scrollController,
+            builder: (controller) => ListView.separated(
+              controller: controller,
+              scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              itemCount: itemCount,
+              separatorBuilder: (_, _) => const SizedBox(width: InfuseEpisodeShelf.cardGap),
+              itemBuilder: (context, index) {
+                if (index == widget.episodes.length) {
+                  return Center(child: widget.tail!);
+                }
+                final episode = widget.episodes[index];
+                return InfuseEpisodeCard(
+                  episode: episode,
+                  client: widget.client,
+                  isOffline: widget.isOffline,
+                  isNextUp: index == targetIdx && !episode.isWatched,
+                  hideSpoilers: hideSpoilers,
+                  localPosterPath: widget.localPosterPathFor?.call(episode),
+                  focusNode: widget.focusNodeFor?.call(episode, index),
+                  onNavigateUp: index == 0 ? widget.onNavigateUpFromFirst : null,
+                  onTap: () => widget.onEpisodeTap(episode),
+                  onRefresh: widget.onRefresh,
+                  onListRefresh: widget.onListRefresh,
+                  isSelectionMode: widget.isSelectionMode,
+                  isSelected: widget.selectedEpisodeKeys.contains(episode.globalKey),
+                );
+              },
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -236,6 +242,8 @@ class InfuseEpisodeCard extends StatefulWidget {
   final VoidCallback onTap;
   final Future<void> Function(MediaItem source)? onRefresh;
   final Future<void> Function()? onListRefresh;
+  final bool isSelectionMode;
+  final bool isSelected;
 
   const InfuseEpisodeCard({
     super.key,
@@ -250,6 +258,8 @@ class InfuseEpisodeCard extends StatefulWidget {
     required this.onTap,
     this.onRefresh,
     this.onListRefresh,
+    this.isSelectionMode = false,
+    this.isSelected = false,
   });
 
   @override
@@ -269,20 +279,27 @@ class _InfuseEpisodeCardState extends State<InfuseEpisodeCard> with ContextMenuT
     final index = episode.index;
     final titleText = index != null ? '$index. ${episode.title ?? ''}' : (episode.title ?? '');
 
-    final borderColor = widget.isNextUp
-        ? accent.withValues(alpha: _hovered ? 1.0 : 0.85)
-        : (_hovered ? Colors.white.withValues(alpha: 0.34) : InfuseStyle.rimBorder(context, alpha: 0.12));
-    final borderWidth = widget.isNextUp ? 1.75 : (_hovered ? 1.25 : 0.75);
+    final isHighlightedNextUp = !widget.isSelectionMode && widget.isNextUp;
+    final borderColor = widget.isSelectionMode
+        ? (widget.isSelected
+              ? accent
+              : (_hovered ? Colors.white.withValues(alpha: 0.4) : InfuseStyle.rimBorder(context, alpha: 0.18)))
+        : (isHighlightedNextUp
+              ? accent.withValues(alpha: _hovered ? 1.0 : 0.85)
+              : (_hovered ? Colors.white.withValues(alpha: 0.34) : InfuseStyle.rimBorder(context, alpha: 0.12)));
+    final borderWidth = widget.isSelectionMode
+        ? (widget.isSelected ? 2.25 : (_hovered ? 1.25 : 0.75))
+        : (isHighlightedNextUp ? 1.75 : (_hovered ? 1.25 : 0.75));
 
     return SizedBox(
       width: InfuseEpisodeShelf.cardWidth,
       child: MergeSemantics(
         child: FocusableWrapper(
           focusNode: widget.focusNode,
-          enableLongPress: true,
+          enableLongPress: !widget.isSelectionMode,
           onNavigateUp: widget.onNavigateUp,
           onSelect: widget.onTap,
-          onLongPress: showContextMenuFromTap,
+          onLongPress: widget.isSelectionMode ? null : showContextMenuFromTap,
           disableScale: true,
           child: MediaContextMenu(
             key: contextMenuKey,
@@ -296,10 +313,10 @@ class _InfuseEpisodeCardState extends State<InfuseEpisodeCard> with ContextMenuT
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: widget.onTap,
-                onTapDown: storeTapPosition,
-                onLongPress: showContextMenuFromTap,
-                onSecondaryTapDown: storeTapPosition,
-                onSecondaryTap: showContextMenuFromTap,
+                onTapDown: widget.isSelectionMode ? null : storeTapPosition,
+                onLongPress: widget.isSelectionMode ? null : showContextMenuFromTap,
+                onSecondaryTapDown: widget.isSelectionMode ? null : storeTapPosition,
+                onSecondaryTap: widget.isSelectionMode ? null : showContextMenuFromTap,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -328,36 +345,47 @@ class _InfuseEpisodeCardState extends State<InfuseEpisodeCard> with ContextMenuT
                                         ),
                                       )
                                     : _buildThumbnail(episode),
-                                AnimatedOpacity(
-                                  opacity: (_hovered || widget.isNextUp) ? 1.0 : 0.0,
-                                  duration: const Duration(milliseconds: 140),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topCenter,
-                                        end: Alignment.bottomCenter,
-                                        colors: [Colors.transparent, Colors.black.withValues(alpha: 0.35)],
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Container(
-                                        padding: const EdgeInsets.all(9),
-                                        decoration: BoxDecoration(
-                                          color: _hovered ? accent : const Color(0xAA111215),
-                                          shape: BoxShape.circle,
-                                          border: Border.all(color: Colors.white.withValues(alpha: 0.28), width: 0.75),
-                                          boxShadow: InfuseStyle.floatingShadow(opacity: 0.35, blur: 12, offsetY: 4),
+                                if (widget.isSelectionMode) ...[
+                                  if (widget.isSelected) ColoredBox(color: accent.withValues(alpha: 0.18)),
+                                  Positioned(
+                                    top: 8,
+                                    left: 8,
+                                    child: _EpisodeSelectionBadge(selected: widget.isSelected, accent: accent),
+                                  ),
+                                ] else
+                                  AnimatedOpacity(
+                                    opacity: (_hovered || widget.isNextUp) ? 1.0 : 0.0,
+                                    duration: const Duration(milliseconds: 140),
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.35)],
                                         ),
-                                        child: AppIcon(
-                                          Symbols.play_arrow_rounded,
-                                          fill: 1,
-                                          color: _hovered ? InfuseStyle.onAccentOf(context) : Colors.white,
-                                          size: 22,
+                                      ),
+                                      child: Center(
+                                        child: Container(
+                                          padding: const EdgeInsets.all(9),
+                                          decoration: BoxDecoration(
+                                            color: _hovered ? accent : const Color(0xAA111215),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white.withValues(alpha: 0.28),
+                                              width: 0.75,
+                                            ),
+                                            boxShadow: InfuseStyle.floatingShadow(opacity: 0.35, blur: 12, offsetY: 4),
+                                          ),
+                                          child: AppIcon(
+                                            Symbols.play_arrow_rounded,
+                                            fill: 1,
+                                            color: _hovered ? InfuseStyle.onAccentOf(context) : Colors.white,
+                                            size: 22,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                ),
                                 WatchedIndicator(item: episode, size: WatchedIndicatorSize.compact),
                               ],
                             ),
@@ -400,7 +428,9 @@ class _InfuseEpisodeCardState extends State<InfuseEpisodeCard> with ContextMenuT
                                 overflow: TextOverflow.ellipsis,
                                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
-                                  color: widget.isNextUp ? accent : t.text,
+                                  color: (widget.isSelectionMode ? widget.isSelected : widget.isNextUp)
+                                      ? accent
+                                      : t.text,
                                 ),
                               ),
                             ),
@@ -483,5 +513,27 @@ class _InfuseEpisodeCardState extends State<InfuseEpisodeCard> with ContextMenuT
       );
     }
     return const PlaceholderContainer(child: AppIcon(Symbols.movie_rounded, fill: 1, size: 32));
+  }
+}
+
+class _EpisodeSelectionBadge extends StatelessWidget {
+  final bool selected;
+  final Color accent;
+
+  const _EpisodeSelectionBadge({required this.selected, required this.accent});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        color: selected ? accent : const Color(0x99111215),
+        shape: BoxShape.circle,
+        border: Border.all(color: selected ? Colors.white : Colors.white.withValues(alpha: 0.85), width: 1.75),
+        boxShadow: InfuseStyle.floatingShadow(opacity: 0.3, blur: 6, offsetY: 2),
+      ),
+      child: selected ? AppIcon(Symbols.check_rounded, size: 15, color: InfuseStyle.onAccentOf(context)) : null,
+    );
   }
 }

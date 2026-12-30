@@ -373,6 +373,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
   PagedMediaListState<MediaItem> _allEpisodes = const PagedMediaListState<MediaItem>();
   int _episodesLoadGeneration = 0;
   bool _showEpisodesDirectly = false;
+  bool _isSelectingEpisodes = false;
+  final Set<String> _selectedEpisodeKeys = <String>{};
+  bool _isApplyingBulkWatchState = false;
+  bool _isLoadingRangePages = false;
   MediaItem? _fullMetadata;
   MediaItem? _onDeckEpisode;
   bool _isLoadingMetadata = true;
@@ -727,6 +731,7 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
         } else {
           _episodes.removeAt(epIndex);
         }
+        _selectedEpisodeKeys.removeWhere((key) => !_episodes.any((e) => e.globalKey == key));
       });
     }
     _seasonEpisodePager.removeEpisode(event.itemId);
@@ -1038,6 +1043,12 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   KeyEventResult _handleMediaDetailBackKey(FocusNode _, KeyEvent event) {
     if (_consumeBackAfterChildPop(event)) return KeyEventResult.handled;
+    if (_isSelectingEpisodes && !_isApplyingBulkWatchState && event.logicalKey.isBackKey) {
+      if (event is KeyDownEvent) {
+        _exitEpisodeSelection();
+      }
+      return KeyEventResult.handled;
+    }
     return handleBackKeyNavigation(context, event, result: _watchStateChanged);
   }
 
@@ -1062,6 +1073,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
   void _handleMediaDetailSystemBack() {
     if (BackKeyCoordinator.consumeIfHandled()) return;
+    if (_isSelectingEpisodes && !_isApplyingBulkWatchState) {
+      _exitEpisodeSelection();
+      return;
+    }
     _popMediaDetailIfBackNotSuppressed();
   }
 
@@ -2259,6 +2274,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     setState(() {
       _useInitialPlayTarget = false;
       _selectedSeasonIndex = seasonIndex;
+      _isSelectingEpisodes = false;
+      _selectedEpisodeKeys.clear();
       _syncSelectedSeasonEpisodes(seasonIndex, _seasons[seasonIndex].id);
     });
     unawaited(_fetchSeasonEpisodes(seasonIndex));
@@ -2941,6 +2958,236 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     );
   }
 
+  bool get _isBulkEpisodeActionBusy => _isApplyingBulkWatchState || _isLoadingRangePages;
+
+  List<MediaItem> get _selectedEpisodes =>
+      _episodes.where((episode) => _selectedEpisodeKeys.contains(episode.globalKey)).toList();
+
+  void _enterEpisodeSelection() {
+    if (_episodes.isEmpty || _isSelectingEpisodes) return;
+    setState(() {
+      _isSelectingEpisodes = true;
+      _selectedEpisodeKeys.clear();
+    });
+  }
+
+  void _exitEpisodeSelection() {
+    if (_isApplyingBulkWatchState) return;
+    setState(() {
+      _isSelectingEpisodes = false;
+      _selectedEpisodeKeys.clear();
+    });
+  }
+
+  void _toggleEpisodeSelection(MediaItem episode) {
+    if (_isBulkEpisodeActionBusy) return;
+    final key = episode.globalKey;
+    setState(() {
+      if (!_selectedEpisodeKeys.remove(key)) {
+        _selectedEpisodeKeys.add(key);
+      }
+    });
+  }
+
+  void _toggleSelectAllEpisodes() {
+    if (_isBulkEpisodeActionBusy || _episodes.isEmpty) return;
+    final allKeys = _episodes.map((e) => e.globalKey).toSet();
+    final allSelected = allKeys.every(_selectedEpisodeKeys.contains);
+    setState(() {
+      if (allSelected) {
+        _selectedEpisodeKeys.clear();
+      } else {
+        _selectedEpisodeKeys
+          ..clear()
+          ..addAll(allKeys);
+      }
+    });
+  }
+
+  Future<void> _ensureEpisodesLoadedThrough(int targetEnd) async {
+    if (widget.isOffline) return;
+    for (var i = 0; i < 50; i++) {
+      if (!mounted || !_episodeListHasMore || _episodeListPageError) return;
+      if (_episodes.isNotEmpty) {
+        final lastIndex = _episodes.last.index;
+        if (lastIndex != null && lastIndex >= targetEnd) return;
+      }
+      final beforeCount = _episodes.length;
+      await _loadMoreEpisodeList();
+      if (_episodes.length <= beforeCount) return;
+    }
+  }
+
+  Future<void> _showSelectEpisodeRangeDialog() async {
+    if (_isBulkEpisodeActionBusy) return;
+    final indexed = _episodes.map((e) => e.index).whereType<int>().toList();
+    final minLoaded = indexed.isEmpty ? null : indexed.reduce(math.min);
+    final maxLoaded = indexed.isEmpty ? null : indexed.reduce(math.max);
+
+    final result = await showDialog<({int start, int end})>(
+      context: context,
+      builder: (_) => _EpisodeRangeDialog(minLoaded: minLoaded, maxLoaded: maxLoaded),
+    );
+
+    if (result == null || !mounted) return;
+    final low = math.min(result.start, result.end);
+    final high = math.max(result.start, result.end);
+
+    if (_episodeListHasMore && !widget.isOffline) {
+      setState(() => _isLoadingRangePages = true);
+      try {
+        await _ensureEpisodesLoadedThrough(high);
+      } finally {
+        if (mounted) setState(() => _isLoadingRangePages = false);
+      }
+      if (!mounted) return;
+    }
+
+    final matchedKeys = selectEpisodeKeysInRange(_episodes, start: low, end: high);
+    if (matchedKeys.isEmpty) {
+      showErrorSnackBar(context, t.episodeSelection.noMatchingEpisodes);
+      return;
+    }
+    setState(() {
+      _selectedEpisodeKeys.addAll(matchedKeys);
+    });
+  }
+
+  Future<void> _markSelectedEpisodes({required bool watched}) async {
+    if (_isBulkEpisodeActionBusy || _selectedEpisodeKeys.isEmpty) return;
+    final selected = _selectedEpisodes;
+    if (selected.isEmpty) return;
+
+    setState(() => _isApplyingBulkWatchState = true);
+    var succeeded = 0;
+    var queuedOffline = 0;
+    var failed = 0;
+    final failedKeys = <String>{};
+
+    try {
+      for (final episode in selected) {
+        if (!mounted) return;
+        try {
+          final outcome = await WatchActions.setWatched(context, episode, watched: watched, offline: widget.isOffline);
+          if (outcome == WatchMarkOutcome.marked) {
+            succeeded++;
+          } else if (outcome == WatchMarkOutcome.queuedOffline) {
+            queuedOffline++;
+          } else {
+            failed++;
+            failedKeys.add(episode.globalKey);
+          }
+        } catch (e, st) {
+          appLogger.w('Bulk watch update failed for episode ${episode.id}', error: e, stackTrace: st);
+          failed++;
+          failedKeys.add(episode.globalKey);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isApplyingBulkWatchState = false;
+          if (succeeded + queuedOffline > 0) {
+            _watchStateChanged = true;
+          }
+          if (failed == 0) {
+            _isSelectingEpisodes = false;
+            _selectedEpisodeKeys.clear();
+          } else {
+            _selectedEpisodeKeys
+              ..clear()
+              ..addAll(failedKeys);
+          }
+        });
+      }
+    }
+
+    if (!mounted) return;
+    final updated = succeeded + queuedOffline;
+    if (failed == 0 && updated > 0) {
+      final isOfflineResult = widget.isOffline || (queuedOffline > 0 && succeeded == 0);
+      final message = isOfflineResult
+          ? (watched
+                ? t.episodeSelection.markedWatchedOfflineCount(n: updated)
+                : t.episodeSelection.markedUnwatchedOfflineCount(n: updated))
+          : (watched
+                ? t.episodeSelection.markedWatchedCount(n: updated)
+                : t.episodeSelection.markedUnwatchedCount(n: updated));
+      showSuccessSnackBar(context, message);
+    } else if (updated > 0 && failed > 0) {
+      showErrorSnackBar(context, t.episodeSelection.partialFailure(updated: updated, failed: failed));
+    } else if (failed > 0) {
+      showErrorSnackBar(context, t.episodeSelection.updateFailed);
+    }
+
+    if (updated > 0 && !widget.isOffline && _canUseDetail) {
+      await _refreshCurrentEpisodes();
+      unawaited(_refreshWatchState());
+    }
+  }
+
+  Widget _buildEpisodesHeader(BuildContext context, TextStyle? sectionTitleStyle, {required bool canSelect}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(key: _seasonsSectionKey, t.libraries.groupings.episodes, style: sectionTitleStyle),
+        ),
+        if (_isSelectingEpisodes)
+          TextButton(
+            onPressed: _isBulkEpisodeActionBusy ? null : _exitEpisodeSelection,
+            child: Text(t.episodeSelection.done),
+          )
+        else if (canSelect)
+          TextButton.icon(
+            onPressed: _enterEpisodeSelection,
+            icon: const AppIcon(Symbols.checklist_rounded, size: 18),
+            label: Text(t.episodeSelection.select),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildEpisodeSelectionBar(BuildContext context) {
+    final selectedCount = _selectedEpisodeKeys.length;
+    final allSelected = _episodes.isNotEmpty && _episodes.every((e) => _selectedEpisodeKeys.contains(e.globalKey));
+    final busy = _isBulkEpisodeActionBusy;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            t.episodeSelection.selectedCount(n: selectedCount),
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          if (busy) const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+          OutlinedButton.icon(
+            onPressed: busy ? null : () => unawaited(_showSelectEpisodeRangeDialog()),
+            icon: const AppIcon(Symbols.format_list_numbered_rounded, size: 17),
+            label: Text(t.episodeSelection.range),
+          ),
+          TextButton(
+            onPressed: busy || _episodes.isEmpty ? null : _toggleSelectAllEpisodes,
+            child: Text(allSelected ? t.common.clear : t.episodeSelection.selectAll),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: busy || selectedCount == 0 ? null : () => unawaited(_markSelectedEpisodes(watched: true)),
+            icon: const AppIcon(Symbols.check_rounded, size: 17),
+            label: Text(t.episodeSelection.markWatched),
+          ),
+          OutlinedButton.icon(
+            onPressed: busy || selectedCount == 0 ? null : () => unawaited(_markSelectedEpisodes(watched: false)),
+            icon: const AppIcon(Symbols.visibility_off_rounded, size: 17),
+            label: Text(t.episodeSelection.markUnwatched),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Build episode list: on desktop uses Infuse 8's horizontal episode shelf
   /// centered on the first unwatched (or in-progress / on-deck) episode; on
   /// mobile/TV keeps the vertical list layout.
@@ -2968,6 +3215,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
     };
 
     Future<void> onEpisodeTap(MediaItem episode) async {
+      if (_isSelectingEpisodes) {
+        _toggleEpisodeSelection(episode);
+        return;
+      }
       await navigateToVideoPlayerWithRefresh(
         context,
         metadata: episode,
@@ -2994,6 +3245,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
             ? () => unawaited(_loadMoreEpisodeList())
             : null,
         tail: hasTail ? _buildEpisodeListTail() : null,
+        isSelectionMode: _isSelectingEpisodes,
+        selectedEpisodeKeys: _selectedEpisodeKeys,
       );
     }
 
@@ -3020,6 +3273,8 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
           onTap: () => onEpisodeTap(episode),
           onRefresh: widget.isOffline ? null : _refreshItemInPlace,
           onListRefresh: widget.isOffline ? null : _refreshCurrentEpisodes,
+          isSelectionMode: _isSelectingEpisodes,
+          isSelected: _selectedEpisodeKeys.contains(episode.globalKey),
         );
       },
     );
@@ -3643,10 +3898,10 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                                 else if (_seasons.isEmpty)
                                   _sectionEmpty(context, t.messages.noSeasonsFound)
                                 else ...[
-                                  Text(
-                                    key: _seasonsSectionKey,
-                                    t.libraries.groupings.episodes,
-                                    style: sectionTitleStyle,
+                                  _buildEpisodesHeader(
+                                    context,
+                                    sectionTitleStyle,
+                                    canSelect: !_isLoadingSeasonEpisodes && _episodes.isNotEmpty,
                                   ),
                                   const SizedBox(height: 12),
                                   _buildSeasonTabs(),
@@ -3658,23 +3913,29 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
                                       t.messages.episodesLoadFailed,
                                       () => unawaited(_fetchSeasonEpisodes(_selectedSeasonIndex)),
                                     )
-                                  else if (_episodes.isNotEmpty)
-                                    _buildEpisodesList()
-                                  else
+                                  else if (_episodes.isNotEmpty) ...[
+                                    if (_isSelectingEpisodes) _buildEpisodeSelectionBar(context),
+                                    _buildEpisodesList(),
+                                  ] else
                                     _sectionEmpty(context, t.messages.noEpisodesFoundGeneral),
                                 ],
                                 SizedBox(height: isTv ? 24 : 12),
                               ] else if ((isShow && _showEpisodesDirectly) || metadata.isSeason) ...[
                                 // Server says flatten — existing behavior unchanged
-                                Text(key: _seasonsSectionKey, t.libraries.groupings.episodes, style: sectionTitleStyle),
+                                _buildEpisodesHeader(
+                                  context,
+                                  sectionTitleStyle,
+                                  canSelect: !_isLoadingSeasons && !_isLoadingEpisodes && _episodes.isNotEmpty,
+                                ),
                                 const SizedBox(height: 12),
                                 if (_isLoadingSeasons || _isLoadingEpisodes)
                                   _sectionLoading
                                 else if (_allEpisodesPageError && _episodes.isEmpty)
                                   _sectionError(t.messages.episodesLoadFailed, () => unawaited(_fetchAllEpisodes()))
-                                else if (_episodes.isNotEmpty)
-                                  _buildEpisodesList()
-                                else
+                                else if (_episodes.isNotEmpty) ...[
+                                  if (_isSelectingEpisodes) _buildEpisodeSelectionBar(context),
+                                  _buildEpisodesList(),
+                                ] else
                                   _sectionEmpty(context, t.messages.noEpisodesFoundGeneral),
                                 SizedBox(height: isTv ? 24 : 12),
                               ],
@@ -5113,5 +5374,116 @@ class _MediaDetailScreenState extends State<MediaDetailScreen>
 
     // For movies or episodes - NO TEXT, just icon
     return '';
+  }
+}
+
+class _EpisodeRangeDialog extends StatefulWidget {
+  final int? minLoaded;
+  final int? maxLoaded;
+
+  const _EpisodeRangeDialog({this.minLoaded, this.maxLoaded});
+
+  @override
+  State<_EpisodeRangeDialog> createState() => _EpisodeRangeDialogState();
+}
+
+class _EpisodeRangeDialogState extends State<_EpisodeRangeDialog> {
+  late final TextEditingController _startController;
+  late final TextEditingController _endController;
+  final FocusNode _endFocusNode = FocusNode();
+  String? _errorText;
+
+  @override
+  void initState() {
+    super.initState();
+    _startController = TextEditingController(text: widget.minLoaded?.toString() ?? '');
+    _endController = TextEditingController(text: widget.maxLoaded?.toString() ?? '');
+  }
+
+  @override
+  void dispose() {
+    _startController.dispose();
+    _endController.dispose();
+    _endFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final start = int.tryParse(_startController.text.trim());
+    final end = int.tryParse(_endController.text.trim());
+    if (start == null || end == null || start < 0 || end < 0) {
+      setState(() => _errorText = t.episodeSelection.invalidRange);
+      return;
+    }
+    Navigator.of(context).pop((start: start, end: end));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final minLoaded = widget.minLoaded;
+    final maxLoaded = widget.maxLoaded;
+    return AlertDialog(
+      title: Text(t.episodeSelection.rangeDialogTitle),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (minLoaded != null && maxLoaded != null) ...[
+              Text(
+                t.episodeSelection.loadedRangeHint(start: minLoaded, end: maxLoaded),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: tokens(context).textMuted),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _startController,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.next,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: t.episodeSelection.startEpisode,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _endFocusNode.requestFocus(),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _endController,
+                    focusNode: _endFocusNode,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: InputDecoration(
+                      labelText: t.episodeSelection.endEpisode,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => _submit(),
+                  ),
+                ),
+              ],
+            ),
+            if (_errorText != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _errorText!,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(t.common.cancel)),
+        FilledButton(onPressed: _submit, child: Text(t.episodeSelection.select)),
+      ],
+    );
   }
 }

@@ -94,6 +94,7 @@ class TranslationsZh extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final Translations$seerr$zh seerr = Translations$seerr$zh.internal(_root);
 	@override late final Translations$services$zh services = Translations$services$zh.internal(_root);
 	@override late final Translations$addServer$zh addServer = Translations$addServer$zh.internal(_root);
+	@override late final Translations$episodeSelection$zh episodeSelection = Translations$episodeSelection$zh.internal(_root);
 }
 
 // Path: fileSources
@@ -2483,6 +2484,50 @@ class Translations$addServer$zh extends Translations$addServer$en {
 	@override String redirectDifferentHost({required Object product}) => '服务器重定向到了其他主机。请直接输入最终的 ${product} URL。';
 	@override String get redirectInsecure => '服务器从 HTTPS 重定向到了不安全的 URL';
 	@override String redirectUnsupportedEnterFinal({required Object product}) => '服务器重定向到了不受支持的 URL。请直接输入最终的 ${product} URL。';
+}
+
+// Path: episodeSelection
+class Translations$episodeSelection$zh extends Translations$episodeSelection$en {
+	Translations$episodeSelection$zh.internal(TranslationsZh root) : this._root = root, super.internal(root);
+
+	final TranslationsZh _root; // ignore: unused_field
+
+	// Translations
+	@override String get select => '选择';
+	@override String get done => '完成';
+	@override String get range => '范围';
+	@override String get selectAll => '全选';
+	@override String selectedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		zero: '已选 0 集',
+		one: '已选 1 集',
+		other: '已选 ${n} 集',
+	);
+	@override String get markWatched => '标记为已观看';
+	@override String get markUnwatched => '标记为未观看';
+	@override String get rangeDialogTitle => '选择剧集范围';
+	@override String get startEpisode => '起始集数';
+	@override String get endEpisode => '结束集数';
+	@override String loadedRangeHint({required Object start, required Object end}) => '已加载剧集：${start}–${end}';
+	@override String get invalidRange => '请输入有效的集数。';
+	@override String get noMatchingEpisodes => '没有匹配该范围的剧集。';
+	@override String markedWatchedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已将 ${n} 集标记为已观看',
+		other: '已将 ${n} 集标记为已观看',
+	);
+	@override String markedUnwatchedCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已将 ${n} 集标记为未观看',
+		other: '已将 ${n} 集标记为未观看',
+	);
+	@override String markedWatchedOfflineCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已将 ${n} 集标记为已观看（将在联网时同步）',
+		other: '已将 ${n} 集标记为已观看（将在联网时同步）',
+	);
+	@override String markedUnwatchedOfflineCount({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n,
+		one: '已将 ${n} 集标记为未观看（将在联网时同步）',
+		other: '已将 ${n} 集标记为未观看（将在联网时同步）',
+	);
+	@override String partialFailure({required Object updated, required Object failed}) => '已更新 ${updated} 集，${failed} 集失败。';
+	@override String get updateFailed => '无法更新观看状态。';
 }
 
 // Path: appIcon.names
@@ -5759,6 +5804,25 @@ extension on TranslationsZh {
 			'addServer.redirectDifferentHost' => ({required Object product}) => '服务器重定向到了其他主机。请直接输入最终的 ${product} URL。',
 			'addServer.redirectInsecure' => '服务器从 HTTPS 重定向到了不安全的 URL',
 			'addServer.redirectUnsupportedEnterFinal' => ({required Object product}) => '服务器重定向到了不受支持的 URL。请直接输入最终的 ${product} URL。',
+			'episodeSelection.select' => '选择',
+			'episodeSelection.done' => '完成',
+			'episodeSelection.range' => '范围',
+			'episodeSelection.selectAll' => '全选',
+			'episodeSelection.selectedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, zero: '已选 0 集', one: '已选 1 集', other: '已选 ${n} 集', ), 
+			'episodeSelection.markWatched' => '标记为已观看',
+			'episodeSelection.markUnwatched' => '标记为未观看',
+			'episodeSelection.rangeDialogTitle' => '选择剧集范围',
+			'episodeSelection.startEpisode' => '起始集数',
+			'episodeSelection.endEpisode' => '结束集数',
+			'episodeSelection.loadedRangeHint' => ({required Object start, required Object end}) => '已加载剧集：${start}–${end}',
+			'episodeSelection.invalidRange' => '请输入有效的集数。',
+			'episodeSelection.noMatchingEpisodes' => '没有匹配该范围的剧集。',
+			'episodeSelection.markedWatchedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已将 ${n} 集标记为已观看', other: '已将 ${n} 集标记为已观看', ), 
+			'episodeSelection.markedUnwatchedCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已将 ${n} 集标记为未观看', other: '已将 ${n} 集标记为未观看', ), 
+			'episodeSelection.markedWatchedOfflineCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已将 ${n} 集标记为已观看（将在联网时同步）', other: '已将 ${n} 集标记为已观看（将在联网时同步）', ), 
+			'episodeSelection.markedUnwatchedOfflineCount' => ({required num n}) => (_root.$meta.cardinalResolver ?? PluralResolvers.cardinal('zh'))(n, one: '已将 ${n} 集标记为未观看（将在联网时同步）', other: '已将 ${n} 集标记为未观看（将在联网时同步）', ), 
+			'episodeSelection.partialFailure' => ({required Object updated, required Object failed}) => '已更新 ${updated} 集，${failed} 集失败。',
+			'episodeSelection.updateFailed' => '无法更新观看状态。',
 			_ => null,
 		};
 	}

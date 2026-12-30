@@ -2597,5 +2597,42 @@
     "openAsProfile": "Open as ${name}",
     "copy": "Copy",
     "copied": "Link copied"
+  },
+  "episodeSelection": {
+    "select": "Select",
+    "done": "Done",
+    "range": "Range",
+    "selectAll": "Select all",
+    "selectedCount": {
+      "zero": "0 selected",
+      "one": "1 selected",
+      "other": "${n} selected"
+    },
+    "markWatched": "Mark watched",
+    "markUnwatched": "Mark unwatched",
+    "rangeDialogTitle": "Select Episode Range",
+    "startEpisode": "Start episode",
+    "endEpisode": "End episode",
+    "loadedRangeHint": "Loaded episodes: ${start}–${end}",
+    "invalidRange": "Enter valid episode numbers.",
+    "noMatchingEpisodes": "No episodes matched this range.",
+    "markedWatchedCount": {
+      "one": "Marked ${n} episode as watched",
+      "other": "Marked ${n} episodes as watched"
+    },
+    "markedUnwatchedCount": {
+      "one": "Marked ${n} episode as unwatched",
+      "other": "Marked ${n} episodes as unwatched"
+    },
+    "markedWatchedOfflineCount": {
+      "one": "Marked ${n} episode as watched (will sync when online)",
+      "other": "Marked ${n} episodes as watched (will sync when online)"
+    },
+    "markedUnwatchedOfflineCount": {
+      "one": "Marked ${n} episode as unwatched (will sync when online)",
+      "other": "Marked ${n} episodes as unwatched (will sync when online)"
+    },
+    "partialFailure": "Updated ${updated}, ${failed} failed.",
+    "updateFailed": "Could not update watched status."
   }
 }

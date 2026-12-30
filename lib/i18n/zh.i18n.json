@@ -2585,5 +2585,42 @@
     "openAsProfile": "",
     "copy": "",
     "copied": ""
+  },
+  "episodeSelection": {
+    "select": "选择",
+    "done": "完成",
+    "range": "范围",
+    "selectAll": "全选",
+    "selectedCount": {
+      "zero": "已选 0 集",
+      "one": "已选 1 集",
+      "other": "已选 ${n} 集"
+    },
+    "markWatched": "标记为已观看",
+    "markUnwatched": "标记为未观看",
+    "rangeDialogTitle": "选择剧集范围",
+    "startEpisode": "起始集数",
+    "endEpisode": "结束集数",
+    "loadedRangeHint": "已加载剧集：${start}–${end}",
+    "invalidRange": "请输入有效的集数。",
+    "noMatchingEpisodes": "没有匹配该范围的剧集。",
+    "markedWatchedCount": {
+      "one": "已将 ${n} 集标记为已观看",
+      "other": "已将 ${n} 集标记为已观看"
+    },
+    "markedUnwatchedCount": {
+      "one": "已将 ${n} 集标记为未观看",
+      "other": "已将 ${n} 集标记为未观看"
+    },
+    "markedWatchedOfflineCount": {
+      "one": "已将 ${n} 集标记为已观看（将在联网时同步）",
+      "other": "已将 ${n} 集标记为已观看（将在联网时同步）"
+    },
+    "markedUnwatchedOfflineCount": {
+      "one": "已将 ${n} 集标记为未观看（将在联网时同步）",
+      "other": "已将 ${n} 集标记为未观看（将在联网时同步）"
+    },
+    "partialFailure": "已更新 ${updated} 集，${failed} 集失败。",
+    "updateFailed": "无法更新观看状态。"
   }
 }

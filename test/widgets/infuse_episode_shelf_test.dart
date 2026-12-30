@@ -123,4 +123,49 @@ void main() {
       expect(find.byType(UnwatchedCornerTriangle), findsWidgets);
     },
   );
+
+  testWidgets('selection mode shows check state and invokes onEpisodeTap', (tester) async {
+    tester.view.physicalSize = const Size(1200, 600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final watchStateStore = WatchStateStore();
+    addTearDown(watchStateStore.dispose);
+    final downloadProvider = _FakeDownloadProvider();
+    addTearDown(downloadProvider.dispose);
+
+    final episodes = _seasonEpisodes(seasonId: 's1', watchedCount: 0, total: 3);
+    final tapped = <String>[];
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<WatchStateStore>.value(value: watchStateStore),
+          ChangeNotifierProvider<DownloadProvider>.value(value: downloadProvider),
+        ],
+        child: MaterialApp(
+          theme: monoTheme(MonoPalette.dark),
+          home: Scaffold(
+            body: SizedBox(
+              width: 1000,
+              child: InfuseEpisodeShelf(
+                episodes: episodes,
+                client: null,
+                isOffline: false,
+                isSelectionMode: true,
+                selectedEpisodeKeys: {episodes[1].globalKey},
+                onEpisodeTap: (ep) => tapped.add(ep.id),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('1. Episode 1'));
+    await tester.tap(find.text('2. Episode 2'));
+    expect(tapped, ['s1-ep-1', 's1-ep-2']);
+  });
 }

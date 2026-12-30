@@ -40,6 +40,8 @@ class EpisodeCard extends StatefulWidget {
   final String? localPosterPath;
   final FocusNode? focusNode;
   final VoidCallback? onNavigateUp;
+  final bool isSelectionMode;
+  final bool isSelected;
 
   const EpisodeCard({
     super.key,
@@ -53,6 +55,8 @@ class EpisodeCard extends StatefulWidget {
     this.localPosterPath,
     this.focusNode,
     this.onNavigateUp,
+    this.isSelectionMode = false,
+    this.isSelected = false,
   });
 
   @override
@@ -142,6 +146,7 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
     final episode = _effectiveEpisode(context);
     final shouldBlur = hideSpoilers && episode.shouldHideSpoiler;
     final qualityLabels = [...buildMediaQualityLabels(episode), ?buildMediaSizeLabel(episode)];
+    final accent = InfuseStyle.accentOf(context);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -152,10 +157,10 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
         child: FocusableWrapper(
           focusNode: widget.focusNode,
           autofocus: widget.autofocus,
-          enableLongPress: true,
+          enableLongPress: !widget.isSelectionMode,
           onNavigateUp: widget.onNavigateUp,
           onSelect: widget.onTap,
-          onLongPress: showContextMenuFromTap,
+          onLongPress: widget.isSelectionMode ? null : showContextMenuFromTap,
           disableScale: true,
           child: MediaContextMenu(
             key: contextMenuKey,
@@ -168,15 +173,20 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
               borderRadius: BorderRadius.circular(FocusTheme.defaultBorderRadius),
               onTap: widget.onTap,
               canRequestFocus: false,
-              onTapDown: storeTapPosition,
-              onLongPress: showContextMenuFromTap,
-              onSecondaryTapDown: storeTapPosition,
-              onSecondaryTap: showContextMenuFromTap,
+              onTapDown: widget.isSelectionMode ? null : storeTapPosition,
+              onLongPress: widget.isSelectionMode ? null : showContextMenuFromTap,
+              onSecondaryTapDown: widget.isSelectionMode ? null : storeTapPosition,
+              onSecondaryTap: widget.isSelectionMode ? null : showContextMenuFromTap,
               hoverColor: tokens(context).text.withValues(alpha: 0.06),
               child: Container(
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  color: widget.isSelectionMode && widget.isSelected
+                      ? accent.withValues(alpha: 0.14)
+                      : Theme.of(context).colorScheme.surfaceContainerLow,
                   borderRadius: BorderRadius.circular(InfuseStyle.cardRadius),
+                  border: widget.isSelectionMode && widget.isSelected
+                      ? Border.all(color: accent.withValues(alpha: 0.7), width: 1.25)
+                      : null,
                 ),
                 padding: EdgeInsets.symmetric(
                   horizontal: PlatformDetector.isMobile(context) ? 0 : 8,
@@ -191,7 +201,12 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                         position: DecorationPosition.foreground,
                         decoration: BoxDecoration(
                           borderRadius: const BorderRadius.all(Radius.circular(10)),
-                          border: Border.all(color: InfuseStyle.rimBorder(context, alpha: 0.12), width: 0.75),
+                          border: Border.all(
+                            color: widget.isSelectionMode && widget.isSelected
+                                ? accent
+                                : InfuseStyle.rimBorder(context, alpha: 0.12),
+                            width: widget.isSelectionMode && widget.isSelected ? 1.75 : 0.75,
+                          ),
                         ),
                         child: ClipRRect(
                           borderRadius: const BorderRadius.all(Radius.circular(10)),
@@ -208,31 +223,59 @@ class _EpisodeCardState extends State<EpisodeCard> with ContextMenuTapMixin<Epis
                                         ),
                                       )
                                     : _buildEpisodeThumbnail(episode),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [Colors.transparent, Colors.black.withValues(alpha: 0.28)],
-                                    ),
-                                  ),
-                                  child: Center(
+                                if (widget.isSelectionMode) ...[
+                                  if (widget.isSelected) ColoredBox(color: accent.withValues(alpha: 0.18)),
+                                  Positioned(
+                                    top: 6,
+                                    left: 6,
                                     child: Container(
-                                      padding: const EdgeInsets.all(7),
+                                      width: 22,
+                                      height: 22,
                                       decoration: BoxDecoration(
-                                        color: const Color(0x99111215),
+                                        color: widget.isSelected ? accent : const Color(0x99111215),
                                         shape: BoxShape.circle,
-                                        border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.75),
+                                        border: Border.all(
+                                          color: widget.isSelected
+                                              ? Colors.white
+                                              : Colors.white.withValues(alpha: 0.85),
+                                          width: 1.75,
+                                        ),
                                       ),
-                                      child: const AppIcon(
-                                        Symbols.play_arrow_rounded,
-                                        fill: 1,
-                                        color: Colors.white,
-                                        size: 20,
+                                      child: widget.isSelected
+                                          ? AppIcon(
+                                              Symbols.check_rounded,
+                                              size: 14,
+                                              color: InfuseStyle.onAccentOf(context),
+                                            )
+                                          : null,
+                                    ),
+                                  ),
+                                ] else
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [Colors.transparent, Colors.black.withValues(alpha: 0.28)],
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(7),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0x99111215),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.75),
+                                        ),
+                                        child: const AppIcon(
+                                          Symbols.play_arrow_rounded,
+                                          fill: 1,
+                                          color: Colors.white,
+                                          size: 20,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
                                 WatchedIndicator(item: episode, size: WatchedIndicatorSize.compact),
                               ],
                             ),

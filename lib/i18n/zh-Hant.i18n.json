@@ -2585,5 +2585,42 @@
     "openAsProfile": "",
     "copy": "",
     "copied": ""
+  },
+  "episodeSelection": {
+    "select": "選取",
+    "done": "完成",
+    "range": "範圍",
+    "selectAll": "全選",
+    "selectedCount": {
+      "zero": "已選 0 集",
+      "one": "已選 1 集",
+      "other": "已選 ${n} 集"
+    },
+    "markWatched": "標記為已觀看",
+    "markUnwatched": "標記為未觀看",
+    "rangeDialogTitle": "選取集數範圍",
+    "startEpisode": "起始集數",
+    "endEpisode": "結束集數",
+    "loadedRangeHint": "已載入集數：${start}–${end}",
+    "invalidRange": "請輸入有效的集數。",
+    "noMatchingEpisodes": "沒有符合此範圍的集數。",
+    "markedWatchedCount": {
+      "one": "已將 ${n} 集標記為已觀看",
+      "other": "已將 ${n} 集標記為已觀看"
+    },
+    "markedUnwatchedCount": {
+      "one": "已將 ${n} 集標記為未觀看",
+      "other": "已將 ${n} 集標記為未觀看"
+    },
+    "markedWatchedOfflineCount": {
+      "one": "已將 ${n} 集標記為已觀看（將在連線時同步）",
+      "other": "已將 ${n} 集標記為已觀看（將在連線時同步）"
+    },
+    "markedUnwatchedOfflineCount": {
+      "one": "已將 ${n} 集標記為未觀看（將在連線時同步）",
+      "other": "已將 ${n} 集標記為未觀看（將在連線時同步）"
+    },
+    "partialFailure": "已更新 ${updated} 集，${failed} 集失敗。",
+    "updateFailed": "無法更新觀看狀態。"
   }
 }

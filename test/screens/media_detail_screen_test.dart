@@ -1870,7 +1870,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
     }
 
-    Finder episodeCardFor(String title) => find.ancestor(of: find.text(title), matching: find.byType(InfuseEpisodeCard));
+    Finder episodeCardFor(String title) =>
+        find.ancestor(of: find.text(title), matching: find.byType(InfuseEpisodeCard));
 
     bool episodeRowWatched(WidgetTester tester, String title) {
       final card = episodeCardFor(title);
@@ -2808,7 +2809,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       for (var i = 0; i < 10; i++) {
         final shelfPos = tester.state<ScrollableState>(shelfScrollable).position;
-        if (shelfPos.pixels >= shelfPos.maxScrollExtent && episodeCardFor('250. Episode S1E250').evaluate().isNotEmpty) {
+        if (shelfPos.pixels >= shelfPos.maxScrollExtent &&
+            episodeCardFor('250. Episode S1E250').evaluate().isNotEmpty) {
           break;
         }
         shelfPos.jumpTo(shelfPos.maxScrollExtent);
@@ -2826,8 +2828,7 @@ void main() {
       final show = buildShow();
       final season1 = buildSeason(show, 1);
       final episodes = [
-        for (var i = 1; i <= 12; i++)
-          buildEpisode(show, season1, i).copyWith(viewCount: i <= 6 ? 1 : null),
+        for (var i = 1; i <= 12; i++) buildEpisode(show, season1, i).copyWith(viewCount: i <= 6 ? 1 : null),
       ];
       final client = _FakeMediaServerClient(
         show: show,
@@ -3455,6 +3456,259 @@ void main() {
       expectUnavailable();
     });
   });
+
+  group('multi-episode selection', () {
+    Future<void> pumpSeriesForSelection(
+      WidgetTester tester,
+      _FakeMediaServerClient client,
+      MediaItem show, {
+      NavigatorObserver? observer,
+    }) async {
+      TvDetectionService.debugSetAppleTVOverride(false);
+      await SettingsService.getInstance();
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      PlexApiCache.initialize(db);
+      JellyfinApiCache.initialize(db);
+      final downloadManager = DownloadManagerService(
+        database: db,
+        storageService: DownloadStorageService.instance,
+        clientResolver: (serverId, {clientScopeId}) => null,
+      );
+      downloadManager.recoveryFuture = Future<void>.value();
+      final downloadProvider = DownloadProvider.forTesting(downloadManager: downloadManager, database: db);
+      await downloadProvider.ensureInitialized();
+
+      final multi = testMultiServer(clients: [client]);
+      final watchStateOverlay = WatchStateStore();
+      final offlineWatch = OfflineWatchSyncService(database: db, serverManager: multi.manager);
+
+      addTearDown(() async {
+        watchStateOverlay.dispose();
+        offlineWatch.dispose();
+        downloadProvider.dispose();
+        downloadManager.dispose();
+        await db.close();
+      });
+
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MultiProvider(
+            providers: [
+              ChangeNotifierProvider<MultiServerProvider>.value(value: multi.provider),
+              ChangeNotifierProvider<DownloadProvider>.value(value: downloadProvider),
+              ChangeNotifierProvider<WatchStateStore>.value(value: watchStateOverlay),
+              ChangeNotifierProvider<OfflineWatchSyncService>.value(value: offlineWatch),
+            ],
+            child: MaterialApp(
+              navigatorObservers: [?observer],
+              theme: monoTheme(MonoPalette.dark),
+              builder: (_, child) => withProfileNavigationScope(child: child!),
+              home: MediaDetailScreen(metadata: show),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    testWidgets('selects multiple episodes by tap and by range, then marks watched and unwatched', (tester) async {
+      final show = testMediaItem(
+        id: 'show_sel',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.show,
+        title: 'Selectable Show',
+        childCount: 1,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final season = testMediaItem(
+        id: 'season_1',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.season,
+        parentId: show.id,
+        index: 1,
+        title: 'Season 1',
+        leafCount: 4,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final episodes = [
+        for (var i = 1; i <= 4; i++)
+          testMediaItem(
+            id: 'ep_$i',
+            backend: MediaBackend.jellyfin,
+            kind: MediaKind.episode,
+            parentId: season.id,
+            grandparentId: show.id,
+            parentIndex: 1,
+            index: i,
+            title: 'Episode $i',
+            viewCount: 0,
+            durationMs: 1200000,
+            serverId: 'server_1',
+            serverName: 'Server',
+          ),
+      ];
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season],
+          season.id: episodes,
+        },
+      );
+      final observer = _RecordingNavigatorObserver();
+
+      await pumpSeriesForSelection(tester, client, show, observer: observer);
+
+      // Enter selection mode from the Episodes header.
+      final selectButton = find.text('Select');
+      await tester.ensureVisible(selectButton);
+      await tester.tap(selectButton);
+      await tester.pumpAndSettle();
+
+      expect(find.text('0 selected'), findsOneWidget);
+
+      // Tap two episodes — toggles selection without launching the player.
+      await tester.ensureVisible(find.text('1. Episode 1'));
+      await tester.tap(find.text('1. Episode 1'));
+      await tester.pump();
+      await tester.tap(find.text('3. Episode 3'));
+      await tester.pump();
+
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(observer.pushedRouteNames, isNot(contains(kVideoPlayerRouteName)));
+
+      // Mark selected episodes as watched.
+      await tester.tap(find.text('Mark watched'));
+      await tester.pumpAndSettle();
+
+      expect(client.markedWatchedIds, ['ep_1', 'ep_3']);
+      expect(find.text('Done'), findsNothing);
+      expect(find.text('Marked 2 episodes as watched'), findsOneWidget);
+
+      // Clear the first snackbar so the next queued snackbar appears immediately.
+      ScaffoldMessenger.of(tester.element(find.byType(MediaDetailScreen))).clearSnackBars();
+      await tester.pumpAndSettle();
+
+      // Re-enter selection mode, select a reversed range (4..2), and mark unwatched.
+      await tester.ensureVisible(selectButton);
+      await tester.tap(selectButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Range'));
+      await tester.pumpAndSettle();
+
+      final textFields = find.byType(TextField);
+      await tester.enterText(textFields.at(0), '4');
+      await tester.enterText(textFields.at(1), '2');
+      await tester.tap(find.widgetWithText(FilledButton, 'Select'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('3 selected'), findsOneWidget);
+
+      await tester.tap(find.text('Mark unwatched'));
+      await tester.pumpAndSettle();
+
+      expect(client.markedUnwatchedIds, ['ep_2', 'ep_3', 'ep_4']);
+      expect(find.text('Marked 3 episodes as unwatched'), findsOneWidget);
+      expect(find.text('Done'), findsNothing);
+    });
+
+    testWidgets('partial failure keeps only failed episodes selected for retry', (tester) async {
+      final show = testMediaItem(
+        id: 'show_partial',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.show,
+        title: 'Partial Show',
+        childCount: 1,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final season = testMediaItem(
+        id: 'season_p1',
+        backend: MediaBackend.jellyfin,
+        kind: MediaKind.season,
+        parentId: show.id,
+        index: 1,
+        title: 'Season 1',
+        leafCount: 2,
+        serverId: 'server_1',
+        serverName: 'Server',
+      );
+      final episodes = [
+        testMediaItem(
+          id: 'ep_ok',
+          backend: MediaBackend.jellyfin,
+          kind: MediaKind.episode,
+          parentId: season.id,
+          grandparentId: show.id,
+          parentIndex: 1,
+          index: 1,
+          title: 'OK Episode',
+          viewCount: 0,
+          serverId: 'server_1',
+          serverName: 'Server',
+        ),
+        testMediaItem(
+          id: 'ep_fail',
+          backend: MediaBackend.jellyfin,
+          kind: MediaKind.episode,
+          parentId: season.id,
+          grandparentId: show.id,
+          parentIndex: 1,
+          index: 2,
+          title: 'Fail Episode',
+          viewCount: 0,
+          serverId: 'server_1',
+          serverName: 'Server',
+        ),
+      ];
+      final client = _FakeMediaServerClient(
+        show: show,
+        childrenByParent: {
+          show.id: [season],
+          season.id: episodes,
+        },
+      )..failWatchIds.add('ep_fail');
+
+      await pumpSeriesForSelection(tester, client, show);
+
+      final selectButton = find.text('Select');
+      await tester.ensureVisible(selectButton);
+      await tester.tap(selectButton);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Select all'));
+      await tester.pump();
+      expect(find.text('2 selected'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
+
+      await tester.tap(find.text('Mark watched'));
+      await tester.pumpAndSettle();
+
+      expect(client.markedWatchedIds, ['ep_ok']);
+      expect(find.text('Updated 1, 1 failed.'), findsOneWidget);
+      expect(find.text('1 selected'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
+
+      // Focus inside the detail screen and press Escape — exits selection mode without popping.
+      final doneFocus = Focus.of(tester.element(find.text('Done')));
+      doneFocus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('Done'), findsNothing);
+      expect(find.byType(MediaDetailScreen), findsOneWidget);
+    });
+  });
 }
 
 Map<String, dynamic> _previewItem(
@@ -3521,6 +3775,9 @@ class _FakeMediaServerClient implements MediaServerClient {
   int sourceReads = 0;
   final childrenPageCalls = <({String parentId, int? start, int? size})>[];
   final thumbnailPaths = <String?>[];
+  final markedWatchedIds = <String>[];
+  final markedUnwatchedIds = <String>[];
+  final failWatchIds = <String>{};
 
   /// On-deck episode returned by the next [fetchItemWithOnDeck]; mutate between
   /// loads to model the series being finished.
@@ -3656,6 +3913,22 @@ class _FakeMediaServerClient implements MediaServerClient {
 
   @override
   Future<List<MediaHub>> fetchRelatedHubs(String id, {int count = 10}) async => const [];
+
+  @override
+  Future<void> markWatched(MediaItem item) async {
+    if (failWatchIds.contains(item.id)) {
+      throw StateError('simulated markWatched failure for ${item.id}');
+    }
+    markedWatchedIds.add(item.id);
+  }
+
+  @override
+  Future<void> markUnwatched(MediaItem item) async {
+    if (failWatchIds.contains(item.id)) {
+      throw StateError('simulated markUnwatched failure for ${item.id}');
+    }
+    markedUnwatchedIds.add(item.id);
+  }
 
   @override
   String thumbnailUrl(String? path, {int? width, int? height, bool cover = true}) {
