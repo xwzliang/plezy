@@ -975,6 +975,24 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('shows Go to series for an episode in Continue Watching', (tester) async {
+      final episode = testMediaItem(
+        id: 'ep-1',
+        backend: MediaBackend.plex,
+        kind: MediaKind.episode,
+        title: 'Pilot',
+        parentId: 'season-1',
+        grandparentId: 'show-1',
+        grandparentTitle: 'Breaking Bad',
+        serverId: 'plex-1',
+      );
+      final menuKey = await _pumpPlexMovieMenu(tester, const [], item: episode, isInContinueWatching: true);
+      menuKey.currentState!.showContextMenu(tester.element(find.text('picker target')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(t.mediaMenu.goToSeries), findsOneWidget);
+    });
+
     testWidgets('opens the link dialog for a Plex movie', (tester) async {
       await openPlexMenu(tester, MediaKind.movie, guid: 'plex://movie/5d776825880197001ec967c2');
       await tester.tap(find.text(t.deepLinks.showLink));
@@ -1877,6 +1895,7 @@ Future<GlobalKey<MediaContextMenuState>> _pumpPlexMovieMenu(
   List<({String id, String title})> playlists, {
   Widget Function(Widget menu)? wrapMenu,
   MediaItem? item,
+  bool isInContinueWatching = false,
 }) async {
   LocaleSettings.setLocaleSync(AppLocale.en);
   TvDetectionService.debugSetAppleTVOverride(true);
@@ -1940,6 +1959,7 @@ Future<GlobalKey<MediaContextMenuState>> _pumpPlexMovieMenu(
           title: 'Movie',
           serverId: 'plex-1',
         ),
+    isInContinueWatching: isInContinueWatching,
     child: const SizedBox(width: 120, height: 80, child: Text('picker target')),
   );
   await tester.pumpWidget(
